@@ -1,0 +1,3 @@
+The project contains original research tooling. No third-party executable, model weights, subtitle data or v1 production module is distributed here.
+
+The benchmarks invoke separately installed Python, FFmpeg/FFprobe, Vosk, Whisper, PyTorch, a CTranslate2-based test executable, SQLite FTS5, Pillow, Tesseract, Qt for Python and Windows Presentation Foundation where available. Individual third-party components and models retain their upstream licenses. Production redistribution review must cover each actual binary configuration, codec, language pack, model, Qt module and installer. None of the benchmark installations confers a distribution approval.

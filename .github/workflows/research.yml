@@ -1,0 +1,35 @@
+name: Research checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  research:
+    timeout-minutes: 8
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ['3.12', '3.13']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install ruff==0.12.12
+      - run: python -m ruff check benchmarks tools tests
+      - run: python -m unittest discover -s tests -v
+      - name: Windows layout probes with generated data
+        if: runner.os == 'Windows' && matrix.python == '3.12'
+        shell: pwsh
+        run: |
+          python -m pip install PySide6==6.11.2
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          New-Item -ItemType Directory -Force .private | Out-Null
+          powershell.exe -NoProfile -STA -File benchmarks/ui_wpf.ps1 -OutputFile .private/wpf.json
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          $env:QT_QPA_PLATFORM='offscreen'
+          foreach ($factor in '1','1.25','1.5','2') {
+            $env:QT_SCALE_FACTOR=$factor
+            python -m benchmarks.ui_qt ".private/qt-$factor.json" --font "$env:WINDIR/Fonts/arial.ttf"
+            if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          }
