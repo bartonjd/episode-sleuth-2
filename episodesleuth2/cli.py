@@ -202,7 +202,13 @@ def write_csv(stream, rows):
     writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
     writer.writeheader()
     for row in rows:
-        writer.writerow({**row, "candidates": json.dumps(row["candidates"])})
+        writer.writerow(
+            {
+                **row,
+                "candidates": json.dumps(row["candidates"]),
+                "sources": json.dumps(row["sources"]),
+            }
+        )
 
 
 def main(argv=None):

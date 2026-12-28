@@ -22,14 +22,14 @@ Normative source: owner-provided PRD v2.0 (27 Dec 2026), 160 stable IDs. Page nu
 | DR-10 | MUST, p11 | Consistent v1 snapshot | Partial | Library.import_legacy, generated snapshot test and 190-row control backup. More migration cases pending. |
 | DR-11 | MUST, p11 | Durable operation journal | Partial | organize.Journal, recovery and destination fault tests |
 | FR-01 | MUST, p9 | Local and opt-in online intake | Partial | subtitles.py and Engine.run, local imports and generated fixtures. Online providers and format edge cases pending. |
-| FR-02 | MUST, p9 | Subtitle formats | Partial | subtitles.py and Engine.run, local imports and generated fixtures. Online providers and format edge cases pending. |
+| FR-02 | MUST, p9 | Subtitle formats | Partial | subtitles.py and test_acquisition.py cover SRT, WebVTT and styled ASS/SSA events. Archives pending. |
 | FR-03 | MUST, p9 | Parse episode metadata | Partial | subtitles.py and Engine.run, local imports and generated fixtures. Online providers and format edge cases pending. |
 | FR-04 | MUST, p9 | Batch show override | Partial | subtitles.py and Engine.run, local imports and generated fixtures. Online providers and format edge cases pending. |
 | FR-05 | MUST, p9 | Skip or rebuild duplicate sources | Partial | subtitles.py and Engine.run, local imports and generated fixtures. Online providers and format edge cases pending. |
 | FR-06 | SHOULD, p9 | Optional trusted runtimes | Not implemented | M5-M8 functional and CLI/GUI integration |
 | FR-07 | MUST, p9 | Parallel cancellable import | Partial | subtitles.py and Engine.run, local imports and generated fixtures. Online providers and format edge cases pending. |
 | FR-08 | SHOULD, p9 | Reference language | Partial | subtitles.py and Engine.run, local imports and generated fixtures. Online providers and format edge cases pending. |
-| FR-09 | MUST, p9 | Embedded text and bitmap packets | Partial | media.py, real EIA-608 and generated DVD and PGS OCR trials |
+| FR-09 | MUST, p9 | Embedded text and bitmap packets | Partial | media.py and benchmarks/bitmap_ocr.py, real EIA-608 and generated PGS, DVD and paired VobSub OCR |
 | FR-10 | MUST, p7 | File and depth-aware discovery | Implemented and tested | engine.discover and test_depth_and_fault_isolation |
 | FR-11 | MUST, p7 | Configurable media extensions | Implemented and tested | engine.discover and test_depth_and_fault_isolation |
 | FR-12 | MUST, p7 | Per-file result contract | Partial | engine.py and matching.py, development ablation, single-track verdict cache and Review-only decisions |
@@ -83,7 +83,7 @@ Normative source: owner-provided PRD v2.0 (27 Dec 2026), 160 stable IDs. Page nu
 | MR-09 | MUST, p5 | Clean-slate matcher | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
 | MR-10 | MUST, p5 | Independent temporal evidence | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
 | MR-11 | MUST, p5 | Open-set calibration | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
-| MR-12 | SHOULD, p6 | Least-cost evidence acquisition | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
+| MR-12 | SHOULD, p6 | Least-cost evidence acquisition | Partial | Engine defers OCR and speech until after text verification. See test_acquisition.py and benchmarks/production.md. |
 | MR-13 | MUST, p6 | Language and provenance | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
 | NFR-01 | MUST, p19 | Eligible top-1 accuracy | Partial | benchmarks/production.md, single-season development timings and 100% Review. No release estimate. |
 | NFR-02 | MUST, p19 | Confident-error limit | Partial | benchmarks/production.md, single-season development timings and 100% Review. No release estimate. |

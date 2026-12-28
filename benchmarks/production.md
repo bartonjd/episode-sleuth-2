@@ -24,4 +24,10 @@ The first withheld-show pass returned weak suggestions for all 13 despite the Re
 5. Use SQLite backup on the isolated control. Time v2 library initialization and import_legacy, inspect counts and confirm control hashes after closing. Use only a consistent backup and trusted local originals.
 6. Run the generated unittest suite. Local Windows passed 21 tests, including the native Qt workflow. The same workflow passed four offscreen scale factors. WSL Ubuntu 24.04 passed 20 tests and skipped Qt. A local Windows frozen build opened against disposable state and its CLI reproduced the 13 cached rankings. The extracted Ubuntu deb started and the tar application ingested and ranked a generated example.
 
-Generated PGS and DVD subtitle packets both produced expected text with the local Tesseract adapter. Real disc sources remain outstanding. [Limitations and remaining evidence](../LIMITATIONS.md).
+## M5 acquisition follow-up
+
+The updated preview passed 26 Windows tests and 25 headless Ubuntu tests with one desktop skip. Four simulated scale factors passed. The same 13 queries ranked correctly in 7.031 s with an empty verdict cache and 0.593 s on repeat. The withheld library returned zero candidates in 6.547 s. These remain development observations.
+
+A separate test placed an incorrect same-show subtitle beside a disposable neutral video copy. The embedded captions and speech retained the correct lead, the sidecar pointed to the wrong episode, and the result displayed a conflict with all three sources in Review. A generated test also checks that a strong embedded match skips bitmap recognition even when the bitmap stream comes first.
+
+Generated PGS, Matroska DVD and paired VobSub IDX/SUB packets produced the exact expected text with the local Tesseract adapter. Real disc sources remain outstanding. [Limitations and remaining evidence](../LIMITATIONS.md).

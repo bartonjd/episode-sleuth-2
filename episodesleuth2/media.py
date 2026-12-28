@@ -10,7 +10,7 @@ from threading import Event
 
 from .model import Cue, Track, checkpoint
 from .settings import Settings
-from .subtitles import language, parse_cues
+from .subtitles import LANG, TEXT_SUFFIXES, language, parse_cues
 
 TEXT = {"subrip", "srt", "webvtt", "mov_text", "ass", "ssa", "eia_608", "text"}
 BITMAP = {"dvd_subtitle", "hdmv_pgs_subtitle"}
@@ -60,7 +60,7 @@ def probe(path: Path, stop: Event):
                 "error",
                 *INPUT,
                 "-show_entries",
-                "format=duration:stream=index,codec_name,codec_type:stream_tags=language:stream_disposition=forced",
+                "format=duration:stream=index,codec_name,codec_type:stream_tags=language,title:stream_disposition=forced,comment",
                 "-of",
                 "json",
                 str(path),
@@ -151,18 +151,83 @@ def _bitmap(path: Path, index: int, lang: str, settings: Settings, stop: Event) 
     return Track("Bitmap OCR", lang, tuple(cues), "Tesseract CPU")
 
 
-def extract(path: Path, settings: Settings, stop: Event):
-    """Return duration, independent tracks and acquisition diagnostics."""
-    path = path.resolve(strict=True)
-    if path.suffix.lower() in {".srt", ".vtt"}:
+BITMAP_FILES = (".sup", ".idx", ".mks")
+
+
+def _neighbors(path):
+    prefix = path.stem.casefold() + "."
+    for item in sorted(path.parent.iterdir()):
+        if item == path or not item.name.casefold().startswith(prefix):
+            continue
+        if (
+            item.suffix.lower() not in (*TEXT_SUFFIXES, *BITMAP_FILES)
+            or item.is_symlink()
+            or not item.is_file()
+        ):
+            continue
+        tags = item.stem.casefold().split(".")[prefix.count(".") :]
+        if any(tag not in LANG and tag not in {"sdh", "cc", "default"} for tag in tags):
+            continue
+        codes = [language(tag) for tag in tags if tag in LANG]
+        if len(codes) <= 1:
+            yield item, codes[0] if codes else "und"
+
+
+def _allowed(lang, settings):
+    return lang == "und" or settings.language in ("auto", "generic", lang)
+
+
+def _paired(path):
+    if path.suffix.lower() == ".sub":
+        path = path.with_suffix(".idx")
+    if path.suffix.lower() == ".idx":
+        if not all(p.is_file() and not p.is_symlink() for p in (path, path.with_suffix(".sub"))):
+            raise ValueError("VobSub requires a matching .idx and .sub pair")
+    return path
+
+
+def recognize(jobs, settings, stop, issues, *, query=None):
+    for source, index, lang in jobs:
+        checkpoint(stop)
+        try:
+            track = _bitmap(source, index, lang, settings, stop)
+            if (
+                query
+                and query.suffix.lower() not in (*BITMAP_FILES, ".sub")
+                and query.resolve() != source
+            ):
+                track = Track("Sidecar bitmap OCR", track.language, track.cues, track.backend)
+            if track.cues:
+                yield track
+            else:
+                issues.append("Bitmap OCR returned no dialogue")
+        except (ValueError, OSError, RuntimeError) as exc:
+            issues.append(str(exc))
+
+
+def extract(path: Path, settings: Settings, stop: Event, *, pending=None):
+    """Collect text first. The engine can defer OCR until after text verification."""
+    checkpoint(stop)
+    path = _paired(path.resolve(strict=True))
+    if path.suffix.lower() in TEXT_SUFFIXES:
         return None, [Track("Subtitle", settings.language, parse_cues(path.read_bytes()))], []
     info = probe(path, stop)
+    jobs = []
     duration = float(info.get("format", {}).get("duration") or 0)
     tracks = []
     issues = []
     for stream in info.get("streams", []):
         codec = stream.get("codec_name")
-        if stream.get("codec_type") != "subtitle" or stream.get("disposition", {}).get("forced"):
+        checkpoint(stop)
+        disposition = stream.get("disposition", {})
+        title = stream.get("tags", {}).get("title", "").casefold()
+        if (
+            stream.get("codec_type") != "subtitle"
+            or disposition.get("forced")
+            or disposition.get("comment")
+            or "commentary" in title
+            or "forced" in title
+        ):
             continue
         lang = language(stream.get("tags", {}).get("language", "und"))
         if settings.language not in ("auto", "generic", lang) and lang != "und":
@@ -193,20 +258,45 @@ def extract(path: Path, settings: Settings, stop: Event):
                     stop,
                 )
                 tracks.append(Track(f"Embedded {codec}", lang, parse_cues(data)))
-            elif codec in BITMAP and not tracks:
-                tracks.append(_bitmap(path, index, lang, settings, stop))
+            elif codec in BITMAP:
+                jobs.append((path, index, lang))
         except (ValueError, OSError, RuntimeError) as exc:
             issues.append(str(exc))
-    if not tracks:
-        for suffix in (".srt", ".vtt"):
-            sidecar = path.with_suffix(suffix)
-            if sidecar.is_file():
+    if path.suffix.lower() not in BITMAP_FILES:
+        try:
+            for sidecar, lang in _neighbors(path):
+                checkpoint(stop)
+                if not _allowed(lang, settings):
+                    continue
                 try:
-                    tracks.append(
-                        Track("Sidecar", settings.language, parse_cues(sidecar.read_bytes()))
-                    )
-                except (ValueError, OSError) as exc:
-                    issues.append(str(exc))
+                    if sidecar.suffix.lower() in TEXT_SUFFIXES:
+                        cues = parse_cues(sidecar.read_bytes())
+                        tracks.append(
+                            Track("Sidecar", lang if lang != "und" else settings.language, cues)
+                        )
+                    else:
+                        extra = probe(_paired(sidecar), stop)
+                        for stream in extra.get("streams", []):
+                            flags = stream.get("disposition", {})
+                            if (
+                                stream.get("codec_name") not in BITMAP
+                                or flags.get("forced")
+                                or flags.get("comment")
+                            ):
+                                continue
+                            code = language(stream.get("tags", {}).get("language", "und"))
+                            if code == "und":
+                                code = lang if lang != "und" else settings.language
+                            if _allowed(code, settings):
+                                jobs.append((sidecar, stream["index"], code))
+                except (ValueError, OSError, RuntimeError) as exc:
+                    issues.append(f"Sidecar {sidecar.name}: {exc}")
+        except OSError as exc:
+            issues.append(f"Could not scan neighboring captions: {exc}")
+    if pending is not None:
+        pending.extend(jobs)
+    elif not tracks:
+        tracks.extend(recognize(jobs, settings, stop, issues))
     return duration, tracks, issues
 
 

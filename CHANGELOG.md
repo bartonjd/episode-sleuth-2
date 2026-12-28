@@ -5,5 +5,6 @@
 ### Added
 
 - Local research harness, native Windows UI prototypes, isolated v1 control, and accepted M3 architecture.
+- ASS/SSA ingestion, language-tagged neighboring subtitles, deferred bitmap recognition, per-source evidence and a paired VobSub fixture.
 - Independent v2 library and settings, timed subtitle evidence, local OCR and speech adapters, Review-only matching, and a shared desktop and CLI engine.
 - Manual library management, snapshot import, exports, confirmed file operations, journal checks, undo and private development build scripts.
