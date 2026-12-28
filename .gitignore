@@ -1,4 +1,16 @@
 .private/
+dist/
+build/
+*.egg-info/
+*.exe
+*.zip
+*.mks
+*.idx
+*.sub
+*.sup
+*.m4v
+*.avi
+*.mov
 __pycache__/
 *.py[cod]
 .venv/

@@ -1,0 +1,50 @@
+# EpisodeSleuth 2 development preview
+
+The current build supports local identification and manual review. Every result stays in Review. A raw score is the share of weighted dialogue evidence supporting the timing fit. It has no probability interpretation. Near ties, duplicate suggestions, conflicting tracks and missing evidence need human inspection.
+
+## Desktop
+
+Start with Python 3.12 or 3.13, FFmpeg and FFprobe on PATH. Install the desktop extra in an environment of your choice with `python -m pip install ".[desktop]"` and run `episodesleuth2 gui`. From the repository with PySide6 installed, use `python -m episodesleuth2`. The Windows development directory also supports launching EpisodeSleuth2.exe next to its _internal folder.
+
+1. In Library, add a trusted SRT or WebVTT file or folder. An example name is `Grove (2004) - S01E02 - Observatory.en.srt`. Check the show, title and numbering. A show override applies to the whole batch. Reindex existing replaces the contents of a changed source. Rebuild index reads the cues already stored.
+2. Use Open or New to switch libraries. This choice is saved to your v2 settings. Edit a row to correct details. Shift/Ctrl selection allows removal of multiple entries. Removing entries clears indexed data only. Keep the original subtitle files.
+3. In Identify, select a file or folder. Compare the local query and reference cues in the lower pane. Review the runner-up margin, elapsed time, evidence type and timing offset. Status counts and search filter the grid. Export writes all results to a new JSON or CSV file. Exports still contain private paths and episode names.
+4. To organize one file, select it, manually verify an episode, choose Copy, and inspect Preview. Choose No to stop at a dry run. Move and Rename can remove the original after verification. Use disposable test copies for this development build. History supports confirmed undo for completed operations. Check interrupted operations compares paths and hashes and updates journal status only. An inspect state requires manual checks. Keep both files until resolved.
+
+Settings offers CPU or Vulkan via a local whisper.cpp executable and model. Auto tries Vulkan device 0 on a real inference and retries on CPU on a process or device verification failure. This does not select the fastest device. Bitmap OCR requires local Tesseract and appropriate language data. These are optional, separately sourced components. No runtime or subtitle downloads are performed.
+
+## CLI
+
+Use `episodesleuth2-cli.exe` in the Windows preview, `episodesleuth2` from an installed package, or the following from the source root. Replace example paths and IDs with your own. A dedicated config directory isolates experiments. Keep it out of version control.
+
+```text
+python -m episodesleuth2 --config-dir .private/demo build REFERENCES
+python -m episodesleuth2 --config-dir .private/demo list
+python -m episodesleuth2 --config-dir .private/demo identify QUERIES --depth -1 --format json
+python -m episodesleuth2 --config-dir .private/demo identify VIDEO --format csv
+python -m episodesleuth2 --config-dir .private/demo edit 1 --duration-s 1320
+python -m episodesleuth2 --config-dir .private/demo remove 1 2
+python -m episodesleuth2 --config-dir .private/demo organize VIDEO 1 DESTINATION
+python -m episodesleuth2 --config-dir .private/demo history
+python -m episodesleuth2 --config-dir .private/demo reconcile
+python -m episodesleuth2 --config-dir .private/demo undo OPERATION_ID
+```
+
+Edit, remove, organize and undo print a preview first. Repeating the same command with `--confirm TOKEN` executes the reviewed action. CLI output is JSON by default. Only explicit `identify --evidence` includes local dialogue samples. Keep this output private. Exit codes include 0 for success, 1 for no matching inputs or empty list, 2 for usage, configuration or total processing failure and 130 for cancellation. Inspect individual rows for mixed failures.
+
+Default state is %APPDATA%/EpisodeSleuth2 on Windows or $XDG_CONFIG_HOME/episodesleuth2 on Linux (default ~/.config/episodesleuth2). Set EPISODESLEUTH2_CONFIG_DIR to override. Command-line --config-dir takes precedence. Use --library PATH before a subcommand to select a specific v2 file. Keep v1 and v2 locations separate. The local library contains raw cues and cached evidence.
+
+To try `import-v1 SNAPSHOT TRUSTED_FOLDER`, use a separate SQLite backup containing committed WAL state and a fresh v2 library. Supply the narrowest trusted folder containing the recorded local sources. Never point this command at the installed v1 database. Review missing IDs and counts. Unavailable raw sources need separate reimport. The command records each snapshot path once and regenerates the v2 index from local subtitles.
+
+## Development checks and packaging
+
+```text
+ruff check episodesleuth2 benchmarks tools tests
+python -m unittest discover -s tests -v
+python -m PyInstaller --distpath .private/windows --workpath .private/pyi tools/windows.spec
+python3 tools/build_linux.py
+```
+
+The Windows build uses PyInstaller, PySide6 and local FFmpeg tools on PATH. Use a fresh output directory. Run EpisodeSleuth2.exe --smoke-test with QT_QPA_PLATFORM=offscreen to exercise startup against temporary state. On Ubuntu, the packaging script requires dpkg-deb and builds a Python zip application, tar.gz and deb in .private/linux. Extract the tarball and run ./episodesleuth2/episodesleuth2 --help. These packages require Python 3.12+ and system FFmpeg. The desktop additionally requires PySide6 in the active interpreter. No system installation or update is needed for the extracted tests.
+
+Only the local developer builds have been exercised. Do not distribute them. See [limitations](../LIMITATIONS.md) and [development measurements](../benchmarks/production.md).
