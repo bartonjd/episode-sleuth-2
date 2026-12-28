@@ -32,7 +32,7 @@ def _observations(track: Track):
     return query
 
 
-def _consensus(points):
+def _consensus(points, min_regions=2):
     # Offset votes are capped at one occurrence per gram, both in fitting and scoring.
     best = ()
     for rate in RATES:
@@ -62,7 +62,7 @@ def _consensus(points):
                     continue
                 anchors.append(anchor)
                 support += sum(h[-1] for h in hits)
-            if len(anchors) >= 2 and (not best or support > best[0]):
+            if len(anchors) >= min_regions and (not best or support > best[0]):
                 best = (support, rate, offset, anchors)
     return best
 
@@ -71,9 +71,17 @@ def rank(db: sqlite3.Connection, track: Track, stop: Event) -> tuple[Match, ...]
     query = _observations(track)
     if not query:
         return ()
+    # A shared intro and closing can account for two regions of a full episode.
+    # Require a quarter of usable regions for dense captions. Keep the two-anchor
+    # floor for short text, sparse bitmap tracks and five-window speech.
+    available = Counter(region for region, _, _ in query.values())
+    min_regions = max(2, math.ceil(sum(n >= 2 for n in available.values()) / 4))
     n = db.execute("SELECT count(*) FROM episodes").fetchone()[0]
     variants = {}
-    for row in db.execute("""SELECT v.id AS variant,v.language,e.id AS episode_id,s.name,s.year,
+    show_episodes = defaultdict(set)
+    for (
+        row
+    ) in db.execute("""SELECT v.id AS variant,v.language,e.id AS episode_id,s.name,s.year,e.show_id,
                               e.season,e.episode,e.title FROM variants v
                               JOIN episodes e ON e.id=v.episode_id JOIN shows s ON s.id=e.show_id"""):
         if track.language in ("und", "generic", "auto") or row["language"] in (
@@ -82,6 +90,7 @@ def rank(db: sqlite3.Connection, track: Track, stop: Event) -> tuple[Match, ...]
             track.language,
         ):
             variants[row["variant"]] = row
+            show_episodes[row["show_id"]].add(row["episode_id"])
     hits = defaultdict(list)
     grams = list(query)
     for start in range(0, len(grams), 100):
@@ -103,6 +112,18 @@ def rank(db: sqlite3.Connection, track: Track, stop: Event) -> tuple[Match, ...]
         df = len({variants[v]["episode_id"] for v, _, _ in positions})
         if len(positions) > 128 or df > max(8, n * 0.15):
             continue
+        # A theme can be rare in the entire library but common within one show.
+        # Count each canonical episode once, even with several reference cuts.
+        if min_regions >= 3 and df >= 3:
+            within = defaultdict(set)
+            for v, _, _ in positions:
+                within[variants[v]["show_id"]].add(variants[v]["episode_id"])
+            shared = {
+                show
+                for show, eps in within.items()
+                if len(eps) >= 3 and len(eps) * 4 >= len(show_episodes[show])
+            }
+            positions = [p for p in positions if variants[p[0]]["show_id"] not in shared]
         weight = 1 + math.log((n + 1) / (df + 1)) if n >= 3 else 1
         possible += weight
         for v in {v for v, _, _ in positions}:
@@ -117,7 +138,7 @@ def rank(db: sqlite3.Connection, track: Track, stop: Event) -> tuple[Match, ...]
         ep = row["episode_id"]
         if len(best) >= 32 and ep not in best:
             continue
-        fit = _consensus(points[v])
+        fit = _consensus(points[v], min_regions)
         if not fit:
             continue
         support, rate, offset, anchors = fit

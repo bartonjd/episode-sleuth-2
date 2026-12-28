@@ -131,3 +131,47 @@ class Acquisition(unittest.TestCase):
         self.stop.set()
         with self.assertRaises(Cancelled):
             media.extract(self.video, self.settings, self.stop)
+
+    def test_shared_opening_and_ending_are_insufficient_for_dense_text(self):
+        def episode(topic):
+            return "\n\n".join(
+                f"00:{i:02d}:00,000 --> 00:{i:02d}:05,000\n"
+                + (
+                    "Common opening and theme"
+                    if i == 0
+                    else "Closing credits and names"
+                    if i == 11
+                    else f"{topic}{i} {topic}valley{i} {topic}mountain{i} {topic}shore{i}"
+                )
+                for i in range(12)
+            )
+
+        ref = self.root / "Grove S01E05.srt"
+        ref.write_text(episode("blue"))
+        self.lib.ingest(reference(ref, self.settings))
+        query = self.root / "neutral.srt"
+        query.write_text(episode("green"))
+        result = next(self.engine.run("identify", query, self.stop)).result
+        self.assertFalse(result.candidates)
+        query.write_text(episode("blue"))
+        result = next(self.engine.run("identify", query, self.stop)).result
+        self.assertGreaterEqual(result.candidates[0].regions, 9)
+
+    def test_series_phrases_cannot_supply_all_dense_anchors(self):
+        def episode(topic):
+            return "\n\n".join(
+                f"00:{i:02d}:00,000 --> 00:{i:02d}:05,000\n"
+                f"Shared{i} phrase{i} repeated{i} {topic}north{i} {topic}south{i} {topic}west{i}"
+                for i in range(12)
+            )
+
+        for i, topic in enumerate(("blue", "green", "orange"), 1):
+            ref = self.root / f"Grove S01E0{i}.srt"
+            ref.write_text(episode(topic))
+            self.lib.ingest(reference(ref, self.settings))
+        query = self.root / "unknown.srt"
+        query.write_text(episode("silver"))
+        self.assertFalse(next(self.engine.run("identify", query, self.stop)).result.candidates)
+        query.write_text(episode("green"))
+        lead = next(self.engine.run("identify", query, self.stop)).result.candidates[0]
+        self.assertEqual((lead.show, lead.episode), ("Grove", 2))

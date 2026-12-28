@@ -82,7 +82,7 @@ Normative source: owner-provided PRD v2.0 (27 Dec 2026), 160 stable IDs. Page nu
 | MR-08 | SHOULD, p5 | Library scaling | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
 | MR-09 | MUST, p5 | Clean-slate matcher | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
 | MR-10 | MUST, p5 | Independent temporal evidence | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
-| MR-11 | MUST, p5 | Open-set calibration | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
+| MR-11 | MUST, p5 | Open-set calibration | Partial | benchmarks/holdout.py removes each true episode in RAM. Independent calibration pending. |
 | MR-12 | SHOULD, p6 | Least-cost evidence acquisition | Partial | Engine defers OCR and speech until after text verification. See test_acquisition.py and benchmarks/production.md. |
 | MR-13 | MUST, p6 | Language and provenance | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
 | NFR-01 | MUST, p19 | Eligible top-1 accuracy | Partial | benchmarks/production.md, single-season development timings and 100% Review. No release estimate. |
