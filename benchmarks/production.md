@@ -24,4 +24,26 @@ The first withheld-show pass returned weak suggestions for all 13 despite the Re
 5. Use SQLite backup on the isolated control. Time v2 library initialization and import_legacy, inspect counts and confirm control hashes after closing. Use only a consistent backup and trusted local originals.
 6. Run the generated unittest suite. Local Windows passed 21 tests, including the native Qt workflow. The same workflow passed four offscreen scale factors. WSL Ubuntu 24.04 passed 20 tests and skipped Qt. A local Windows frozen build opened against disposable state and its CLI reproduced the 13 cached rankings. The extracted Ubuntu deb started and the tar application ingested and ranked a generated example.
 
-Generated PGS and DVD subtitle packets both produced expected text with the local Tesseract adapter. Real disc sources remain outstanding. [Limitations and remaining evidence](../LIMITATIONS.md).
+## M5 acquisition follow-up
+
+The updated preview passed 26 Windows tests and 25 headless Ubuntu tests with one desktop skip. Four simulated scale factors passed. The same 13 queries ranked correctly in 7.031 s with an empty verdict cache and 0.593 s on repeat. The withheld library returned zero candidates in 6.547 s. These remain development observations.
+
+A separate test placed an incorrect same-show subtitle beside a disposable neutral video copy. The embedded captions and speech retained the correct lead, the sidecar pointed to the wrong episode, and the result displayed a conflict with all three sources in Review. A generated test also checks that a strong embedded match skips bitmap recognition even when the bitmap stream comes first.
+
+Generated PGS, Matroska DVD and paired VobSub IDX/SUB packets produced the exact expected text with the local Tesseract adapter. Real disc sources remain outstanding. [Limitations and remaining evidence](../LIMITATIONS.md).
+
+## M6 same-show negative controls
+
+The harder control keeps all other episodes from the same show available. For each query, remove its canonical episode and every variant from a temporary RAM snapshot and run the embedded text ranker. Roll back before the next query. The original two-region rule returned a wrong suggestion in 11 of 13 trials. Every result still required Review.
+
+Requiring at least a quarter of usable query regions, with a minimum of two, reduced these suggestions to 1 of 13. For dense queries the verifier then excluded phrases found in at least three episodes and at least one quarter of the candidate show. The combined policy returned zero suggestions in the same 13 negative trials. The five-window speech path retains its two-region floor. The change invalidates old decision cache entries.
+
+Policy word-time-review-4 ranked all 13 correct first in 6.843 s, repeated in 0.610 s, and gave no suggestions with the whole show withheld in 6.422 s. These wall times use the earlier Engine.run protocol. The development negatives influenced both choices. They cannot establish release risk, generalization or probability calibration.
+
+Reproduce the final control with a verified local JSON manifest containing files with file_id, sha256 and label (show, optional year, season and a single-element episodes array). Use one neutral MP4 named for each ID and exactly one embedded text track per video. The script checks hashes and prints aggregate counts only.
+
+```text
+python -m benchmarks.holdout LIBRARY.sqlite3 NEUTRAL_FOLDER VERIFIED.json
+```
+
+Local regression checks passed 28 Windows tests and 27 Ubuntu headless tests with Qt skipped. Four simulated desktop scales passed on Windows.

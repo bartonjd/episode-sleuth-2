@@ -17,10 +17,19 @@ from .library import Library
 from .matching import rank, reason
 from .model import Match, Progress, Result, checkpoint
 from .settings import Settings
-from .subtitles import reference
+from .subtitles import TEXT_SUFFIXES, reference
 
 ERRORS = (OSError, ValueError, RuntimeError, sqlite3.Error, OverflowError)
-POLICY = "word-time-review-1"
+POLICY = "word-time-review-4"
+
+
+def needs_more(outcomes):
+    if not any(r and not t.method.startswith("Sidecar") for t, r in outcomes):
+        return True
+    winners = {r[0].episode_id for _, r in outcomes if r}
+    return len(winners) != 1 or any(
+        len(r) > 1 and r[0].score - r[1].score < 0.10 for _, r in outcomes
+    )
 
 
 def annotate_duplicates(results):
@@ -66,11 +75,12 @@ class Engine:
         self.speech_lock = Lock()
 
     def _identify(self, path: Path, stop: Event) -> Result:
-        duration, tracks, warnings = media.extract(path, self.settings, stop)
+        pending = []
+        duration, tracks, warnings = media.extract(path, self.settings, stop, pending=pending)
         # Re-probe and key on the exact extracted content, including stream method and language.
         # Failed acquisition and speech fallback are intentionally retried on the next run.
         key = None
-        if tracks and not warnings:
+        if len(tracks) == 1 and not warnings and not pending:
             payload = json.dumps([asdict(t) for t in tracks], ensure_ascii=False)
             key = hashlib.sha256(payload.encode()).hexdigest()
         with self.library.connection(snapshot=True) as db:
@@ -87,6 +97,7 @@ class Engine:
                 ).fetchone()
                 if cached:
                     doc = json.loads(cached[0])
+                    doc["sources"] = tuple(doc["sources"])
                     doc["candidates"] = tuple(
                         Match(**{**c, "samples": tuple(map(tuple, c["samples"]))})
                         for c in doc["candidates"]
@@ -95,11 +106,13 @@ class Engine:
                         **{**doc, "path": str(path), "duration_s": duration, "cached": True}
                     )
             outcomes = [(track, rank(db, track, stop)) for track in tracks if track.cues]
-            winners = {ranking[0].episode_id for _, ranking in outcomes if ranking}
-            if duration and (
-                not winners
-                or len(winners) > 1
-                or all(not r or r[0].regions < 2 for _, r in outcomes)
+            if pending and needs_more(outcomes):
+                for bitmap in media.recognize(pending, self.settings, stop, warnings, query=path):
+                    outcomes.append((bitmap, rank(db, bitmap, stop)))
+            if (
+                duration
+                and path.suffix.lower() not in media.BITMAP_FILES + (".sub",)
+                and needs_more(outcomes)
             ):
                 if self.settings.whisper_exe:
                     try:
@@ -109,7 +122,7 @@ class Engine:
                         outcomes.append((audio, rank(db, audio, stop)))
                     except ERRORS as exc:
                         warnings.append(str(exc))
-                elif not winners:
+                elif not any(r for _, r in outcomes):
                     warnings.append("Configure a local speech model in Settings")
         if not outcomes:
             return Result(
@@ -119,10 +132,26 @@ class Engine:
                 duration_s=duration,
                 generation=revision,
             )
-        track, ranked = max(outcomes, key=lambda pair: pair[1][0].score if pair[1] else 0)
+        # Standalone sidecars may have been named incorrectly. Preserve the
+        # media-derived lead when a neighboring file points elsewhere.
+        track, ranked = max(
+            outcomes,
+            key=lambda pair: (
+                bool(pair[1]),
+                not pair[0].method.startswith("Sidecar"),
+                pair[1][0].score if pair[1] else 0,
+            ),
+        )
         conflict = len({r[0].episode_id for _, r in outcomes if r}) > 1
         margin = round(ranked[0].score - ranked[1].score, 6) if len(ranked) > 1 else None
         notes = [reason(ranked, conflict), *warnings]
+        if track.method.startswith("Sidecar"):
+            notes.append("Check that the sidecar belongs to this video")
+        sources = tuple(
+            f"{t.method} ({t.language}, {t.backend}) - "
+            + (f"{r[0].label}, {r[0].regions} regions" if r else "no timed candidate")
+            for t, r in outcomes
+        )
         result = Result(
             str(path),
             "Review",
@@ -133,8 +162,16 @@ class Engine:
             margin=margin,
             backend=track.backend,
             generation=revision,
+            sources=sources,
         )
-        if key and ranked and not warnings and len(outcomes) == 1 and track.method != "Speech":
+        if (
+            key
+            and ranked
+            and not warnings
+            and len(outcomes) == 1
+            and not needs_more(outcomes)
+            and track.method != "Speech"
+        ):
             document = asdict(result)
             document["path"] = ""
             with self.library.connection(write=True) as db:
@@ -158,9 +195,9 @@ class Engine:
         if command not in {"build", "identify"}:
             raise ValueError("Unknown batch command")
         build = command == "build"
-        exts = ("srt", "vtt") if build else self.settings.extensions
+        exts = tuple(s[1:] for s in TEXT_SUFFIXES) if build else self.settings.extensions
         if not build and root.is_file():
-            exts = (*exts, "srt", "vtt", "sup", "idx", "mks")
+            exts = (*exts, *(s[1:] for s in TEXT_SUFFIXES), "sup", "idx", "sub", "mks")
         paths = discover(root, exts, -1 if build else self.settings.depth, stop)
         total = len(paths)
         if progress:

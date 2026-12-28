@@ -9,6 +9,8 @@ from pathlib import Path
 from .model import Cue, Reference
 from .settings import Settings
 
+TEXT_SUFFIXES = (".srt", ".vtt", ".ass", ".ssa")
+
 STAMP = r"(?:(?:\d+):)?\d{2}:\d{2}[,.]\d{3}"
 CUE_TIME = re.compile(rf"^({STAMP})\s*-->\s*({STAMP})(?:\s.*)?$", re.MULTILINE)
 NUMBER = re.compile(
@@ -53,8 +55,40 @@ def millis(stamp: str) -> int:
     return ((h * 60 + m) * 60 + s) * 1000 + ms
 
 
+def _styled_events(text: str):
+    active = False
+    fields = []
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            active = line.casefold() == "[events]"
+            fields = []
+        if not active:
+            continue
+        key, _, value = line.partition(":")
+        if key.casefold() == "format":
+            fields = [v.strip().casefold() for v in value.split(",")]
+        if key.casefold() != "dialogue" or not fields or fields[-1] != "text":
+            continue
+        parts = value.split(",", len(fields) - 1)
+        if len(parts) != len(fields):
+            continue
+        event = dict(zip(fields, parts, strict=True))
+        stamps = [event.get(k, "").strip() for k in ("start", "end")]
+        if not all(re.fullmatch(r"\d{1,3}:\d\d:\d\d\.\d\d", s) for s in stamps):
+            continue
+        start, end = (millis(s + "0") for s in stamps)
+        if end > start and event["text"].strip():
+            yield Cue(start, end, event["text"].strip())
+
+
 def parse_cues(data: bytes) -> tuple[Cue, ...]:
     text = decode(data).replace("\r\n", "\n").replace("\r", "\n")
+    if re.search(r"(?im)^\s*\[events\]\s*$", text) and re.search(r"(?im)^\s*dialogue:", text):
+        cues = tuple(sorted(set(_styled_events(text)), key=lambda c: (c.start, c.end, c.text)))
+        if not cues:
+            raise ValueError("No valid Dialogue events in ASS/SSA file")
+        return cues
     cues = []
     for block in re.split(r"\n[ \t]*\n+", text.strip()):
         lines = block.strip().splitlines()
@@ -76,6 +110,7 @@ def parse_cues(data: bytes) -> tuple[Cue, ...]:
 
 
 def words(text: str) -> list[str]:
+    text = re.sub(r"\\[Nnh]", " ", text)
     plain = html.unescape(re.sub(r"<[^>]*>|\{\\[^}]*\}|\[[^\]]*\]", " ", text))
     return re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", plain).casefold())
 

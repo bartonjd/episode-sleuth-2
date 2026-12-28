@@ -397,7 +397,7 @@ class Window(QMainWindow):
         if folder:
             path = QFileDialog.getExistingDirectory(self, "Choose folder")
         else:
-            mask = "Subtitles (*.srt *.vtt)" if build else "All files (*)"
+            mask = "Subtitles (*.srt *.vtt *.ass *.ssa)" if build else "All files (*)"
             path = QFileDialog.getOpenFileName(self, "Choose file", "", mask)[0]
         if path:
             self.batch("build" if build else "identify", Path(path))
@@ -686,6 +686,7 @@ class Window(QMainWindow):
             result.reason,
             f"{result.path}   {result.backend}   {result.elapsed_s:.2f}s",
             f"Raw margin: {result.margin if result.margin is not None else 'unavailable'}",
+            *result.sources,
         ]
         for candidate in result.candidates:
             lines.append(

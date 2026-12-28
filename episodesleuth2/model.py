@@ -76,6 +76,7 @@ class Result:
     backend: str = "CPU"
     generation: int = 0
     cached: bool = False
+    sources: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

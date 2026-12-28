@@ -7,8 +7,12 @@ import subprocess
 import time
 from itertools import groupby
 from pathlib import Path
+from threading import Event
 
 from PIL import Image, ImageDraw, ImageFont
+
+from episodesleuth2.media import extract
+from episodesleuth2.settings import Settings
 
 CAPTION = "Lanterns brighten the orchard."
 
@@ -23,7 +27,7 @@ def fixture(font):
     ImageDraw.Draw(img).text((5, 5), CAPTION, font=ImageFont.truetype(str(font), 26), fill=1)
     coded = bytearray()
     for y in range(h):
-        for pixel, group in groupby(img.crop((0, y, w, y + 1)).getdata()):
+        for pixel, group in groupby(img.getpixel((x, y)) for x in range(w)):
             n = sum(1 for _ in group)
             if pixel:
                 coded.extend(b"\x01" * n)
@@ -75,8 +79,33 @@ def main(a):
         check=True,
         timeout=30,
     )
+    pair = out / "paired.idx"
+    subprocess.run(
+        [
+            *ff,
+            "-i",
+            str(dvd),
+            "-map",
+            "0:s",
+            "-c:s",
+            "copy",
+            "-f",
+            "vob",
+            str(pair.with_suffix(".sub")),
+        ],
+        check=True,
+        timeout=30,
+    )
+    pair.write_text(
+        "# VobSub index file, v7 (do not modify this line!)\n"
+        "size: 720x480\npalette: "
+        + ", ".join(["000000"] + ["ffffff"] * 15)
+        + "\nid: en, index: 0\ntimestamp: 00:00:00:000, filepos: 000000000\n",
+        encoding="ascii",
+    )
+    settings = Settings(ocr_exe=str(a.tesseract), ocr_data=str(a.tessdata))
     report = []
-    for src in (pg, dvd):
+    for src in (pg, dvd, pair):
         start = time.perf_counter()
         image = out / (src.stem + ".png")
         subprocess.run(
@@ -118,18 +147,22 @@ def main(a):
             timeout=30,
             text=True,
         ).strip()
+        elapsed = time.perf_counter() - decoded
+        _, tracks, issues = extract(src, settings, Event())
+        matched = any(c.text == CAPTION for track in tracks for c in track.cues)
         report.append(
             dict(
                 container=src.suffix,
                 exact=read == CAPTION,
                 decoded_s=decoded - start,
-                ocr_s=time.perf_counter() - decoded,
+                ocr_s=elapsed,
+                application_exact=matched and not issues,
                 recognized=read,
             )
         )
     print(json.dumps(report))
     (out / "summary.json").write_text(json.dumps(report))
-    if not all(r["exact"] for r in report):
+    if not all(r["exact"] and r["application_exact"] for r in report):
         raise SystemExit("Caption mismatch")
 
 
