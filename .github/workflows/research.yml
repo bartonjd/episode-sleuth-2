@@ -1,4 +1,4 @@
-name: Research checks
+name: EpisodeSleuth checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -16,7 +16,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install ruff==0.12.12
-      - run: python -m ruff check benchmarks tools tests
+      - run: python -m ruff check episodesleuth2 benchmarks tools tests
+      - run: python -m episodesleuth2 --help
       - run: python -m unittest discover -s tests -v
       - name: Windows layout probes with generated data
         if: runner.os == 'Windows' && matrix.python == '3.12'
@@ -31,5 +32,7 @@ jobs:
           foreach ($factor in '1','1.25','1.5','2') {
             $env:QT_SCALE_FACTOR=$factor
             python -m benchmarks.ui_qt ".private/qt-$factor.json" --font "$env:WINDIR/Fonts/arial.ttf"
+            if ($LASTEXITCODE) {exit $LASTEXITCODE}
+            python -m unittest discover -s tests -p test_desktop.py -v
             if ($LASTEXITCODE) {exit $LASTEXITCODE}
           }

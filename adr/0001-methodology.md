@@ -1,8 +1,8 @@
 # ADR 0001 - EpisodeSleuth 2 architecture
 
-**Proposed for owner approval.** M4 requires a separate explicit decision. Architecture approval authorizes production foundation work. All acceptance tests and the later release decision remain open.
+**Accepted.** The owner explicitly approved this decision after the M3 review and authorized M4 production engineering. Acceptance gates and the separate release decision remain open.
 
-## Decision requested
+## Decision
 
 Approve an independent Python engine with a headless typed interface, SQLite canonical library and versioned positional indexes, stock PySide6 desktop UI, and reference-anchored lexical retrieval followed by local temporal verification. Default to Review until the actual decision policy is calibrated for its evidence. Choose whisper.cpp with Vulkan as the leading GPU ASR adapter and preserve a CPU fallback. Require a successful inference self-test for the exact device/runtime/model and keep automatic backend switching gated on recovery tests.
 

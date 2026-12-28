@@ -1,0 +1,82 @@
+"""Exercise the actual desktop entry point against generated subtitle evidence."""
+
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from episodesleuth2.library import Library
+
+try:
+    from episodesleuth2.desktop import Preferences, QApplication, Window
+except ModuleNotFoundError as exc:
+    if exc.name != "PySide6":
+        raise
+    QApplication = None
+
+
+@unittest.skipIf(QApplication is None, "Requires desktop extra")
+class DesktopTests(unittest.TestCase):
+    def test_live_library_and_review(self):
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            window = Window(root, Library(root / "library.sqlite3"))
+            window.resize(800, 600)
+            window.show()
+            app.processEvents()
+            self.assertEqual(window.tabs.currentIndex(), 1)
+            ref = root / "Grove S01E01 - The Observatory.srt"
+            ref.write_text(
+                "1\n00:00:03,200 --> 00:00:06,900\nLanterns line the orchard path.\n\n"
+                "2\n00:01:06,200 --> 00:01:08,500\nCedar branches brush the window.\n"
+            )
+
+            def run(job, path):
+                window.batch(job, path)
+                deadline = time.monotonic() + 15
+                while window.worker and time.monotonic() < deadline:
+                    app.processEvents()
+                    time.sleep(0.01)
+                self.assertIsNone(window.worker)
+
+            run("build", ref)
+            self.assertEqual(len(window.entries), 1)
+            window.tabs.setCurrentIndex(0)
+            query = root / "untitled.srt"
+            query.write_bytes(ref.read_bytes())
+            run("identify", query)
+            self.assertEqual(len(window.results), 1)
+            self.assertEqual(window.results[0].status, "Review")
+            self.assertIn("Lanterns", window.details.toPlainText())
+            window.status_filter.setCurrentIndex(2)
+            self.assertTrue(window.grid.isRowHidden(0))
+            window.status_filter.setCurrentIndex(0)
+            window.grid.selectRow(0)
+            before = window.grid.width()
+            window.resize(1280, 720)
+            app.processEvents()
+            self.assertGreater(window.grid.width(), before)
+            window.resize(800, 600)
+            app.processEvents()
+            self.assertTrue(window.organize.isVisible())
+            if folder := os.environ.get("ES2_TEST_SCREENSHOTS"):
+                window.grab().save(str(Path(folder) / "review.png"))
+            editor = Preferences(root, window.settings, window)
+            editor.show()
+            app.processEvents()
+            self.assertEqual(editor.fields["depth"].text(), "1")
+            editor.fields["depth"].setValue(3)
+            editor.persist()
+            self.assertEqual(editor.settings.depth, 3)
+            previous = window.library.path
+            window.switch_library(root / "other.sqlite3", True)
+            self.assertFalse(window.entries)
+            self.assertFalse(window.results)
+            self.assertFalse(window.export_button.isEnabled())
+            self.assertEqual(Path(window.settings.active_library), window.library.path)
+            window.switch_library(previous, False)
+            self.assertEqual(len(window.entries), 1)
+            window.close()
+            app.processEvents()

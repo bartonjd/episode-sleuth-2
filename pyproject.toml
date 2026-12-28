@@ -1,3 +1,26 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "episodesleuth2"
+version = "2.0.0.dev0"
+description = "Local episode identification from subtitle evidence"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+desktop = ["PySide6>=6.8,<7"]
+
+[project.scripts]
+episodesleuth2 = "episodesleuth2.cli:main"
+
+[project.gui-scripts]
+episodesleuth2-desktop = "episodesleuth2.desktop:launch"
+
+[tool.setuptools]
+packages = ["episodesleuth2"]
+
 [tool.ruff]
 target-version = "py312"
 line-length = 100
