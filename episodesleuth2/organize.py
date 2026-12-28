@@ -53,7 +53,9 @@ class Plan:
 def preview(source: Path, destination: Path, entry: dict, mode: str = "copy") -> Plan:
     if mode not in ("copy", "move", "rename"):
         raise ValueError("Unknown operation")
-    source = source.absolute()
+    # Normalize Windows short names and parent aliases at preview time. Keep
+    # the final component unresolved so identity() can still reject symlinks.
+    source = source.parent.resolve(strict=True) / source.name
     fingerprint = identity(source)
     show = component(entry["show"] + (f" ({entry['year']})" if entry.get("year") else ""))
     code = f"S{entry['season']:02d}E{entry['episode']:02d}"

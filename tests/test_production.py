@@ -285,6 +285,19 @@ class Workspace(unittest.TestCase):
             self.assertFalse(plan.target.exists())
             self.assertEqual(journal.history()[0]["state"], "reverted")
 
+    def test_rename_canonicalizes_preview_parent(self):
+        self.lib.ingest(self.ref)
+        nested = self.base / "nested"
+        nested.mkdir()
+        alias = nested / ".." / self.path.name
+        plan = preview(alias, self.base, self.lib.entries()[0], "rename")
+        self.assertEqual(plan.target.parent, self.base.resolve())
+        self.assertEqual(plan.source, self.path.resolve())
+        journal = Journal(self.lib)
+        key = journal.execute(plan, self.stop, confirmed=True)
+        journal.undo(key, self.stop, confirmed=True)
+        self.assertEqual(self.path.read_text(), TEXT)
+
     def test_race_cancel_and_changed_target(self):
         self.lib.ingest(self.ref)
         journal = Journal(self.lib)
