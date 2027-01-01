@@ -47,3 +47,15 @@ python -m benchmarks.holdout LIBRARY.sqlite3 NEUTRAL_FOLDER VERIFIED.json
 ```
 
 Local regression checks passed 28 Windows tests and 27 Ubuntu headless tests with Qt skipped. Four simulated desktop scales passed on Windows.
+
+## Subtitle naming and transcription differences
+
+The updated policy word-time-review-7 uses a separate match finding while keeping approval in Review. The naming test compares original files, neutral-name copies with no neighboring captions and a forced speech pass. In a second private development season, all 18 videos produced the same library choices across those runs. Eleven files had a unique target. Seven shared three targets. The proposed names reproduced the reference stems with the media extension. This checks consistency against the supplied reference titles. It cannot establish whether an upstream title is correct. The six files requiring speech in the main run reuse that method in the speech comparison.
+
+Two controlled wording tests used five 12-second windows per reference at 10, 30, 50, 70 and 90 percent of the last cue time. Append one character to every fifth normalized word starting at the first. Both the exact phrase pass and the updated matcher recovered 14/14 references. In a separate stress test, discard words shorter than four characters and append one character to alternating remaining words. The exact phrase pass returned no correct matches. Approximate verification recovered 9/14, leaving five unresolved. Both tests yielded zero wrong suggestions and zero suggestions after removing each true episode in turn. These are synthetic perturbations of reference text.
+
+A third private season had 23 unique videos and 23 subtitles of unknown origin. The original speech pass agreed with 22 filename labels, with one abstention. The retry at 17, 37, 57, 77 and 97 percent recovered the missing candidate. The updated neutral-name run agreed with all 23 provisional labels. These results include one short video and are excluded from verified accuracy estimates. Independent calibration remains pending.
+
+A second library contained additional yearless entries with identical subtitle hashes. Eight false ties appeared for this season. Retrieval suppresses the yearless copy only when exactly one series year is represented for that digest and the normalized show, episode numbers and title agree. Both sources remain in storage. Different years or conflicting episode numbers remain separate.
+
+Windows passed 34 local tests and all four simulated desktop scales. WSL passed 33 tests with the desktop skipped.

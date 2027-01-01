@@ -20,7 +20,7 @@ from .settings import Settings
 from .subtitles import TEXT_SUFFIXES, reference
 
 ERRORS = (OSError, ValueError, RuntimeError, sqlite3.Error, OverflowError)
-POLICY = "word-time-review-4"
+POLICY = "word-time-review-7"
 
 
 def needs_more(outcomes):
@@ -37,7 +37,7 @@ def annotate_duplicates(results):
     counts = Counter(r.candidates[0].episode_id for r in results if r.candidates)
     prefix = "Duplicate candidate. "
     return [
-        replace(r, reason=prefix + r.reason)
+        replace(r, reason=prefix + r.reason, duplicate=True)
         if r.candidates
         and counts[r.candidates[0].episode_id] > 1
         and not r.reason.startswith(prefix)
@@ -119,7 +119,33 @@ class Engine:
                         with self.speech_lock:
                             checkpoint(stop)
                             audio = media.speech(path, duration, self.settings, stop)
-                        outcomes.append((audio, rank(db, audio, stop)))
+                        first = rank(db, audio, stop)
+                        outcomes.append((audio, first))
+                        # Five more independent windows only if the first speech
+                        # pass is inconclusive. Leave enough room for a full
+                        # clip after the last original 90% sample.
+                        if duration >= 245 and (
+                            not first or first[0].approximate or needs_more([(audio, first)])
+                        ):
+                            with self.speech_lock:
+                                checkpoint(stop)
+                                more = media.speech(path, duration, self.settings, stop, retry=True)
+                            second = rank(db, more, stop)
+                            outcomes.append((more, second))
+                            if not first and not second:
+                                combined = replace(
+                                    audio,
+                                    method="Speech combined",
+                                    cues=tuple(
+                                        sorted(audio.cues + more.cues, key=lambda c: c.start)
+                                    ),
+                                    backend=audio.backend
+                                    if audio.backend == more.backend
+                                    else f"{audio.backend}, {more.backend}",
+                                )
+                                together = rank(db, combined, stop)
+                                if together:
+                                    outcomes.append((combined, together))
                     except ERRORS as exc:
                         warnings.append(str(exc))
                 elif not any(r for _, r in outcomes):
@@ -139,6 +165,7 @@ class Engine:
             key=lambda pair: (
                 bool(pair[1]),
                 not pair[0].method.startswith("Sidecar"),
+                bool(pair[1]) and not pair[1][0].approximate,
                 pair[1][0].score if pair[1] else 0,
             ),
         )
@@ -147,8 +174,11 @@ class Engine:
         notes = [reason(ranked, conflict), *warnings]
         if track.method.startswith("Sidecar"):
             notes.append("Check that the sidecar belongs to this video")
+        if ranked and ranked[0].approximate:
+            notes.append("Approximate wording aligned across multiple regions")
         sources = tuple(
             f"{t.method} ({t.language}, {t.backend}) - "
+            + ("Approximate wording, " if r and r[0].approximate else "")
             + (f"{r[0].label}, {r[0].regions} regions" if r else "no timed candidate")
             for t, r in outcomes
         )
@@ -163,6 +193,7 @@ class Engine:
             backend=track.backend,
             generation=revision,
             sources=sources,
+            conflict=conflict,
         )
         if (
             key
@@ -170,7 +201,7 @@ class Engine:
             and not warnings
             and len(outcomes) == 1
             and not needs_more(outcomes)
-            and track.method != "Speech"
+            and not track.method.startswith("Speech")
         ):
             document = asdict(result)
             document["path"] = ""

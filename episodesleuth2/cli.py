@@ -13,7 +13,7 @@ from threading import Event
 from .engine import Engine, annotate_duplicates
 from .library import Library
 from .model import Cancelled
-from .organize import Journal, preview
+from .organize import Journal, preview, proposed_name
 from .settings import LANGUAGES, Settings, library_path, load, save, state_path
 
 
@@ -76,6 +76,8 @@ def parser():
 
 def export(result, include_evidence=False):
     data = asdict(result)
+    data["finding"] = result.finding
+    data["proposed_name"] = proposed_name(result)
     if not include_evidence:
         for candidate in data["candidates"]:
             candidate.pop("samples")

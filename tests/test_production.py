@@ -255,6 +255,31 @@ class Workspace(unittest.TestCase):
         query.write_text("00:00:00,000 --> 00:00:02,000\nVast violet satellite\n")
         self.assertFalse(next(engine.run("identify", query, self.stop)).result.candidates)
 
+    def test_reference_naming_is_independent_of_video_filename(self):
+        from episodesleuth2.cli import export
+        from episodesleuth2.model import Track
+        from episodesleuth2.organize import proposed_name
+
+        self.lib.ingest(self.ref)
+        engine = Engine(self.lib, Settings())
+        for name in ("Wrong Show S05E21 - Other.mp4", "no-title.mkv"):
+            path = self.base / name
+            path.touch()
+            with patch(
+                "episodesleuth2.engine.media.extract",
+                return_value=(160, [Track("Embedded", "en", self.ref.cues)], []),
+            ):
+                result = next(engine.run("identify", path, self.stop)).result
+            self.assertEqual(result.finding, "Matched")
+            self.assertEqual(result.candidates[0].reference_file, self.path.name)
+            self.assertEqual(proposed_name(result), "Beacon (2004) - S01E02 - Drift" + path.suffix)
+            self.assertEqual(
+                export(result)["proposed_name"],
+                preview(path, self.base, self.lib.entries()[0]).target.name,
+            )
+            self.assertEqual(result.cached, path.suffix == ".mkv")
+            self.assertTrue(path.exists())
+
     def test_depth_and_fault_isolation(self):
         folder = self.base / "files"
         (folder / "one/two").mkdir(parents=True)

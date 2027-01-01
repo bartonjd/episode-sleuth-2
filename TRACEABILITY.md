@@ -32,7 +32,7 @@ Normative source: owner-provided PRD v2.0 (27 Dec 2026), 160 stable IDs. Page nu
 | FR-09 | MUST, p9 | Embedded text and bitmap packets | Partial | media.py and benchmarks/bitmap_ocr.py, real EIA-608 and generated PGS, DVD and paired VobSub OCR |
 | FR-10 | MUST, p7 | File and depth-aware discovery | Implemented and tested | engine.discover and test_depth_and_fault_isolation |
 | FR-11 | MUST, p7 | Configurable media extensions | Implemented and tested | engine.discover and test_depth_and_fault_isolation |
-| FR-12 | MUST, p7 | Per-file result contract | Partial | engine.py and matching.py, development ablation, single-track verdict cache and Review-only decisions |
+| FR-12 | MUST, p7 | Per-file result contract | Partial | model.Result.finding, reference basename, proposed_name and shared preview naming. Approval still requires Review. |
 | FR-13 | MUST, p7 | Content and naming verdict rules | Partial | engine.py and matching.py, development ablation, single-track verdict cache and Review-only decisions |
 | FR-14 | MUST, p7 | Ambiguity and Review | Partial | engine.py and matching.py, development ablation, single-track verdict cache and Review-only decisions |
 | FR-15 | SHOULD, p7 | Soft show hint | Not implemented | M5-M8 functional and CLI/GUI integration |
@@ -78,7 +78,7 @@ Normative source: owner-provided PRD v2.0 (27 Dec 2026), 160 stable IDs. Page nu
 | MR-04 | MUST, p5 | Timing changes and cuts | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
 | MR-05 | MUST, p5 | Calibrated confidence and margin | Partial | Distinct candidate margin only. Confidence remains unset and every result needs Review. |
 | MR-06 | MUST, p5 | No user training requirement | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
-| MR-07 | SHOULD, p5 | Adaptive stopping | Not implemented | M6 matching and held-out policy evaluation |
+| MR-07 | SHOULD, p5 | Adaptive stopping | Partial | engine.py, media.py, tests/test_wording.py. Extra windows for inconclusive speech, no early acceptance. |
 | MR-08 | SHOULD, p5 | Library scaling | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
 | MR-09 | MUST, p5 | Clean-slate matcher | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
 | MR-10 | MUST, p5 | Independent temporal evidence | Partial | subtitles.py, matching.py and engine.py. See benchmarks/production.md for measured scope. |
