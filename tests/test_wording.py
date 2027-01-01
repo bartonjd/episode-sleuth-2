@@ -62,6 +62,21 @@ class Wording(unittest.TestCase):
         self.assertFalse(similar("fisher", "father"))
         self.assertFalse(similar("cat", "bat"))
 
+    def test_identical_year_alias_is_one_candidate_without_deleting_sources(self):
+        source = self.root / "Lights S02E08 - Harbor.srt"
+        for year in (1998, 2014):
+            extra = self.root / f"Lights ({year}) S02E08 - Harbor (1 & 2).en.srt"
+            extra.write_bytes(source.read_bytes())
+            self.db.ingest(reference(extra, Settings()))
+            with self.db.connection(snapshot=True) as db:
+                matches = rank(db, self.track(LINES), self.stop)
+            if year == 1998:
+                self.assertEqual([m.show for m in matches], ["Lights (1998)"])
+                self.assertEqual(matches[0].reference_file, extra.name)
+                self.assertEqual(len(self.db.entries()), 2)
+            else:
+                self.assertEqual(len(matches), 3)
+
     def test_retry_recovers_and_clear_match_skips_retry(self):
         video = self.root / "Unrelated S99E01.mp4"
         video.touch()

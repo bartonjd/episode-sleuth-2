@@ -20,7 +20,7 @@ from .settings import Settings
 from .subtitles import TEXT_SUFFIXES, reference
 
 ERRORS = (OSError, ValueError, RuntimeError, sqlite3.Error, OverflowError)
-POLICY = "word-time-review-6"
+POLICY = "word-time-review-7"
 
 
 def needs_more(outcomes):

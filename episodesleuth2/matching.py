@@ -1,6 +1,7 @@
 """Rank distinct episodes by rare, temporally consistent dialogue. Scores are uncalibrated."""
 
 import math
+import re
 import sqlite3
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -11,6 +12,29 @@ from .model import Match, Track, checkpoint
 from .subtitles import bigrams
 
 RATES = (1.0, 25 / 24, 24 / 25, 25 / 23.976, 23.976 / 25)
+
+
+def distinct_variants(db, language):
+    """Collapse identical subtitle bytes filed both with and without a series year."""
+    groups = defaultdict(list)
+    for row in db.execute("""SELECT v.id AS variant,v.language,v.origin,v.digest,
+                              e.id AS episode_id,s.name,s.year,e.show_id,
+                              e.season,e.episode,e.title FROM variants v
+                              JOIN episodes e ON e.id=v.episode_id JOIN shows s ON s.id=e.show_id"""):
+        if language not in ("und", "generic", "auto") and row["language"] not in (
+            "und",
+            "generic",
+            language,
+        ):
+            continue
+        title = re.sub(r"\s*\(\s*1\s*&\s*2\s*\)\s*$", "", row["title"]).strip().casefold()
+        key = (row["name"].casefold(), row["season"], row["episode"], title, row["digest"])
+        groups[key].append(row)
+    for group in groups.values():
+        years = {r["year"] for r in group if r["year"]}
+        if len(years) == 1:
+            group = [r for r in group if r["year"]]
+        yield from group
 
 
 def _observations(track: Track):
@@ -83,16 +107,9 @@ def rank(
     n = db.execute("SELECT count(*) FROM episodes").fetchone()[0]
     variants = {}
     show_episodes = defaultdict(set)
-    for row in db.execute("""SELECT v.id AS variant,v.language,v.origin,e.id AS episode_id,s.name,s.year,e.show_id,
-                              e.season,e.episode,e.title FROM variants v
-                              JOIN episodes e ON e.id=v.episode_id JOIN shows s ON s.id=e.show_id"""):
-        if track.language in ("und", "generic", "auto") or row["language"] in (
-            "und",
-            "generic",
-            track.language,
-        ):
-            variants[row["variant"]] = row
-            show_episodes[row["show_id"]].add(row["episode_id"])
+    for row in distinct_variants(db, track.language):
+        variants[row["variant"]] = row
+        show_episodes[row["show_id"]].add(row["episode_id"])
     hits = defaultdict(list)
     grams = list(query)
     for start in range(0, len(grams), 100):
