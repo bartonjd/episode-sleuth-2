@@ -61,9 +61,12 @@ class Engine:
         self.settings = settings
         self.speech_lock = Lock()
 
-    def _identify(self, path: Path, stop: Event) -> Result:
+    def _identify(self, path: Path, stop: Event, audit=False) -> Result:
         pending = []
-        duration, tracks, warnings = media.extract(path, self.settings, stop, pending=pending)
+        options = {"neighbors": False} if audit else {}
+        duration, tracks, warnings = media.extract(
+            path, self.settings, stop, pending=pending, **options
+        )
         # Re-probe and key on the exact extracted content, including stream method and language.
         # Failed acquisition and speech fallback are intentionally retried on the next run.
         key = None
@@ -219,13 +222,15 @@ class Engine:
         overwrite=False,
         progress: Callable[[Progress], None] | None = None,
     ) -> Iterator[Progress]:
-        if command not in {"build", "identify"}:
+        if command not in {"build", "identify", "audit"}:
             raise ValueError("Unknown batch command")
         build = command == "build"
         exts = tuple(s[1:] for s in TEXT_SUFFIXES) if build else self.settings.extensions
         if not build and root.is_file():
             exts = (*exts, *(s[1:] for s in TEXT_SUFFIXES), "sup", "idx", "sub", "mks")
-        paths = discover(root, exts, -1 if build else self.settings.depth, stop)
+        paths = discover(
+            root, exts, -1 if build or command == "audit" else self.settings.depth, stop
+        )
         total = len(paths)
         if progress:
             progress(Progress(0, total, "", "Reading references" if build else "Analyzing files"))
@@ -241,6 +246,8 @@ class Engine:
                     return
                 if build:
                     job = pool.submit(reference, path, self.settings, show)
+                elif command == "audit":
+                    job = pool.submit(self._identify, path, stop, True)
                 else:
                     job = pool.submit(self._identify, path, stop)
                 jobs[job] = (path, time.monotonic())

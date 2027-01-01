@@ -92,6 +92,7 @@ class Result:
     parts: int = 0
     exact_peers: tuple[str, ...] = ()
     compared_with: str = ""
+    rechecked: bool = False
 
     @property
     def finding(self):
@@ -119,3 +120,4 @@ class Progress:
     detail: str
     result: Result | None = None
     batch: tuple[Result, ...] = ()
+    audit_summary: str = ""

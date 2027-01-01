@@ -2,6 +2,23 @@
 
 These trials use the production code in episodesleuth2, separate from the [M2 prototypes](RESULTS.md). The primary host ran Windows 11 with local media and an RTX 5080 Laptop GPU. The same 13 owner-verified files from one season served as development queries. Only the private scoring step could access the expected labels. Media copies used neutral names with no adjacent subtitle files. References included 13 same-show and 177 other-show subtitles. Embedded text may share an upstream source with the references.
 
+## Season Audit validation
+
+The recovery collection is intentionally disordered. Retire any interpretation of agreement with its filenames as accuracy. Timing agreement with a prior matcher is a consistency observation. Equal hashes establish identical file bytes. Overlapping excerpts support related recordings. Neither establishes an official episode label. The reference folder supplies the requested naming convention and is itself subject to labeling errors.
+
+The audit uses embedded captions and speech without sibling subtitle files. Other SRT numbers are compared only after identification. A warning requires at least 300 shared unique five-word phrases covering at least 70 percent of the larger phrase set. This heuristic can also detect different episode ordering conventions.
+
+The separate owner-confirmed development set contains 13 distinct recordings, verified by digest. Each missing-answer trial removes all variants for the correct episode and other entries with the same subtitle digest from a disposable database. Each row below reuses the same 13 identities.
+
+| Evidence | Top choice correct | Wrong top choice | Unresolved | Any suggestion with answer removed |
+| --- | ---: | ---: | ---: | ---: |
+| Embedded text | 13 | 0 | 0 | 0 |
+| Saved Whisper regions | 13 | 0 | 0 | 1 |
+| Saved Vosk regions | 12 | 0 | 1 | 0 |
+| Fresh speech only, including retries | 13 | 0 | 0 | 2 |
+
+The live trial disabled caption acquisition, used the installed local speech provider and ran the audit recheck for weak results. Both wrong suggestions with the answer absent stayed in Review without a proposed name. The other 11 had no candidate. The packaged audit CLI also supplied 13 matching proposals with the verified subtitle folder present. These small development trials cannot measure general accuracy or justify automatic actions.
+
 ## Coverage experiments
 
 Independent development trials preceded the batch comparison.
