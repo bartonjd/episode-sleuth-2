@@ -11,7 +11,7 @@ from pathlib import Path
 from threading import Event
 
 from .library import Library
-from .model import Cancelled, checkpoint
+from .model import Cancelled, Result, checkpoint
 
 JOURNAL = """CREATE TABLE IF NOT EXISTS operations(
  id TEXT PRIMARY KEY,batch TEXT NOT NULL,source TEXT NOT NULL,target TEXT NOT NULL,
@@ -50,6 +50,21 @@ class Plan:
     source_identity: str
 
 
+def episode_filename(show, season, episode, title, suffix):
+    code = f"S{season:02d}E{episode:02d}"
+    prefix = f"{component(show)[:85]} - {code}"
+    return prefix + (f" - {component(title)}" if title else "") + suffix
+
+
+def proposed_name(result: Result) -> str:
+    if not result.candidates:
+        return ""
+    lead = result.candidates[0]
+    return episode_filename(
+        lead.show, lead.season, lead.episode, lead.title, Path(result.path).suffix
+    )
+
+
 def preview(source: Path, destination: Path, entry: dict, mode: str = "copy") -> Plan:
     if mode not in ("copy", "move", "rename"):
         raise ValueError("Unknown operation")
@@ -58,14 +73,14 @@ def preview(source: Path, destination: Path, entry: dict, mode: str = "copy") ->
     source = source.parent.resolve(strict=True) / source.name
     fingerprint = identity(source)
     show = component(entry["show"] + (f" ({entry['year']})" if entry.get("year") else ""))
-    code = f"S{entry['season']:02d}E{entry['episode']:02d}"
-    title = component(entry["title"] or code)
     folder = (
         source.parent
         if mode == "rename"
         else destination.resolve() / show / f"Season {entry['season']:02d}"
     )
-    target = folder / f"{show[:85]} - {code} - {title}{source.suffix}"
+    target = folder / episode_filename(
+        show, entry["season"], entry["episode"], entry["title"], source.suffix
+    )
     if mode != "rename" and not target.resolve().is_relative_to(destination.resolve()):
         raise ValueError("Destination escapes the chosen directory")
     if os.path.lexists(target):

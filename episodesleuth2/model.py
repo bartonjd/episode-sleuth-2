@@ -56,6 +56,8 @@ class Match:
     variant: int
     language: str
     samples: tuple[tuple[int, int, str, str], ...]
+    reference_file: str = ""
+    approximate: bool = False
 
     @property
     def label(self):
@@ -77,6 +79,23 @@ class Result:
     generation: int = 0
     cached: bool = False
     sources: tuple[str, ...] = ()
+    conflict: bool = False
+    duplicate: bool = False
+
+    @property
+    def finding(self):
+        """Describe the evidence separately from the approval required for file changes."""
+        if self.conflict:
+            return "Conflict"
+        if not self.candidates:
+            return "Error" if self.reason.startswith("Error:") else "No match"
+        if self.margin is not None and self.margin < 0.10:
+            return "Close call"
+        if self.method.startswith("Sidecar"):
+            return "Sidecar only"
+        if self.duplicate:
+            return "Duplicate"
+        return "Matched"
 
 
 @dataclass(frozen=True)

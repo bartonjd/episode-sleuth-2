@@ -300,7 +300,7 @@ def extract(path: Path, settings: Settings, stop: Event, *, pending=None):
     return duration, tracks, issues
 
 
-def speech(path: Path, duration: float, settings: Settings, stop: Event) -> Track:
+def speech(path: Path, duration: float, settings: Settings, stop: Event, *, retry=False) -> Track:
     if not Path(settings.whisper_exe).is_file() or not Path(settings.whisper_model).is_file():
         raise ValueError("Choose an existing whisper.cpp executable and model for audio")
     if duration < 25:
@@ -308,9 +308,8 @@ def speech(path: Path, duration: float, settings: Settings, stop: Event) -> Trac
     lang = settings.language if settings.language not in ("auto", "generic") else "auto"
     with tempfile.TemporaryDirectory(prefix="es2-speech-") as folder:
         root = Path(folder)
-        times = sorted(
-            {round(min(f * duration, duration - 12), 2) for f in (0.1, 0.3, 0.5, 0.7, 0.9)}
-        )
+        fractions = (0.17, 0.37, 0.57, 0.77, 0.97) if retry else (0.1, 0.3, 0.5, 0.7, 0.9)
+        times = sorted({round(min(f * duration, duration - 12), 2) for f in fractions})
         inputs = []
         for i, t in enumerate(times):
             clip = root / f"{i}.wav"
@@ -373,4 +372,4 @@ def speech(path: Path, duration: float, settings: Settings, stop: Event) -> Trac
             text = (root / f"{i}.txt").read_text(encoding="utf-8-sig").strip()
             if text:
                 cues.append(Cue(round(t * 1000), round(t * 1000) + 12000, text))
-        return Track("Speech", lang, tuple(cues), backend)
+        return Track("Speech retry" if retry else "Speech", lang, tuple(cues), backend)

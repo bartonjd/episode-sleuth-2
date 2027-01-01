@@ -39,8 +39,19 @@ from .cli import export, write_csv
 from .engine import Engine, annotate_duplicates
 from .library import Library
 from .model import Cancelled, Progress
-from .organize import Journal, preview
+from .organize import Journal, preview, proposed_name
 from .settings import LANGUAGES, Settings, library_path, load, save, state_path
+
+FINDINGS = (
+    "All",
+    "Matched",
+    "Duplicate",
+    "Conflict",
+    "Close call",
+    "Sidecar only",
+    "No match",
+    "Error",
+)
 
 
 def button(text, callback, primary=False):
@@ -249,8 +260,8 @@ class Window(QMainWindow):
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.filter)
         self.status_filter = QComboBox()
-        self.status_filter.setAccessibleName("Filter by status")
-        self.status_filter.addItems(["All", "Review", "Correct", "Rename"])
+        self.status_filter.setAccessibleName("Filter by match result")
+        self.status_filter.addItems(FINDINGS)
         self.status_filter.currentIndexChanged.connect(self.filter)
         self.export_button = button("Export...", self.export_results)
         self.export_button.setEnabled(False)
@@ -264,7 +275,8 @@ class Window(QMainWindow):
             )
         )
         self.split = QSplitter(Qt.Orientation.Vertical)
-        self.grid = table(["Video", "Candidate", "Status", "Evidence"])
+        self.grid = table(["Video", "Subtitle match", "Result", "Evidence"])
+        self.grid.setColumnWidth(2, 115)
         self.grid.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.grid.setColumnWidth(3, 145)
         self.grid.selectionModel().currentChanged.connect(self.inspect)
@@ -289,7 +301,10 @@ class Window(QMainWindow):
         self.mode.setAccessibleName("File operation")
         self.organize = button("Preview...", self.preview)
         self.controls.append(self.organize)
-        identify.addLayout(row(QLabel("Manual choice"), self.assignment, self.mode, self.organize))
+        use_match = button("Use subtitle", self.use_match)
+        use_match.setToolTip("Select the matched library entry for preview. No files will change.")
+        self.controls.append(use_match)
+        identify.addLayout(row(use_match, self.assignment, self.mode, self.organize))
         reference = self.page("Library")
         self.show_title = QLineEdit()
         self.show_title.setPlaceholderText("Optional show title")
@@ -616,13 +631,15 @@ class Window(QMainWindow):
             self.results = annotate_duplicates(self.results)
             results = {r.path: r for r in self.results}
             model = self.grid.model()
-            for i in range(model.rowCount()):
-                cell = model.item(i, 0)
+            cells = [model.item(i, 0) for i in range(model.rowCount())]
+            for cell in cells:
                 result = results[cell.data(Qt.ItemDataRole.UserRole).path]
                 cell.setData(result, Qt.ItemDataRole.UserRole)
-                if result.reason.startswith("Duplicate candidate"):
-                    model.item(i, 2).setText("Review (duplicate)")
-                    model.item(i, 2).setToolTip(result.reason)
+                state = model.item(cell.row(), 2)
+                state.setText(result.finding)
+                state.setToolTip(result.reason)
+            self.count_statuses()
+            self.filter()
             self.inspect()
         self.refresh()
         if self.closing:
@@ -649,7 +666,9 @@ class Window(QMainWindow):
         if result:
             self.results.append(result)
             label = result.candidates[0].label if result.candidates else "No candidate"
-            append(self.grid, [Path(result.path).name, label, result.status, result.method], result)
+            append(
+                self.grid, [Path(result.path).name, label, result.finding, result.method], result
+            )
             self.count_statuses()
             if self.search.text() or self.status_filter.currentIndex():
                 self.filter()
@@ -657,18 +676,18 @@ class Window(QMainWindow):
                 self.grid.selectRow(0)
 
     def count_statuses(self):
-        for i, name in enumerate(("All", "Review", "Correct", "Rename")):
-            count = len(self.results) if i == 0 else sum(r.status == name for r in self.results)
+        for i, name in enumerate(FINDINGS):
+            count = len(self.results) if i == 0 else sum(r.finding == name for r in self.results)
             self.status_filter.setItemText(i, f"{name} ({count})")
 
     def filter(self):
         needle = self.search.text().casefold()
         model = self.grid.model()
-        status = self.status_filter.currentText().split(" ")[0]
+        status = FINDINGS[self.status_filter.currentIndex()]
         for i in range(model.rowCount()):
             self.grid.setRowHidden(
                 i,
-                (status != "All" and not model.item(i, 2).text().startswith(status))
+                (status != "All" and model.item(i, 2).text() != status)
                 or not any(needle in model.item(i, j).text().casefold() for j in (0, 1)),
             )
         if self.grid.currentIndex().isValid() and self.grid.isRowHidden(
@@ -682,7 +701,15 @@ class Window(QMainWindow):
         if not result:
             self.details.clear()
             return
-        lines = [
+        lines = []
+        if result.candidates:
+            lines.extend(
+                [
+                    f"Proposed name: {proposed_name(result)}",
+                    f"Reference subtitle: {result.candidates[0].reference_file}",
+                ]
+            )
+        lines += [
             result.reason,
             f"{result.path}   {result.backend}   {result.elapsed_s:.2f}s",
             f"Raw margin: {result.margin if result.margin is not None else 'unavailable'}",
@@ -698,6 +725,24 @@ class Window(QMainWindow):
                     [f"Query {q / 1000:.1f}s   {query}", f"Reference {r / 1000:.1f}s   {ref}"]
                 )
         self.details.setPlainText("\n".join(lines))
+
+    def use_match(self):
+        result = selected(self.grid)
+        self.assignment.setCurrentIndex(0)
+        if not result or not result.candidates:
+            self.message("Select a video with a subtitle match.")
+            return
+        if result.finding != "Matched":
+            self.message("Check the evidence and select an episode manually for this result.")
+            return
+        lead = result.candidates[0]
+        for i in range(1, self.assignment.count()):
+            entry = self.assignment.itemData(i)
+            if entry["id"] == lead.episode_id and entry["revision"] == result.generation:
+                self.assignment.setCurrentIndex(i)
+                self.message("Subtitle title selected. Check Preview before confirming.")
+                return
+        self.message("Library changed. Identify this video again.")
 
     def export_results(self):
         path, kind = QFileDialog.getSaveFileName(

@@ -3,8 +3,10 @@
 import math
 import sqlite3
 from collections import Counter, defaultdict
+from pathlib import Path
 from threading import Event
 
+from .approximate import fallback
 from .model import Match, Track, checkpoint
 from .subtitles import bigrams
 
@@ -32,7 +34,7 @@ def _observations(track: Track):
     return query
 
 
-def _consensus(points, min_regions=2):
+def _consensus(points, min_regions=2, minimum_hits=2):
     # Offset votes are capped at one occurrence per gram, both in fitting and scoring.
     best = ()
     for rate in RATES:
@@ -55,7 +57,7 @@ def _consensus(points, min_regions=2):
             support = 0
             for region in sorted(regions):
                 hits = regions[region]
-                if len(hits) < 2:
+                if len(hits) < minimum_hits:
                     continue
                 anchor = min(hits, key=lambda h: h[0])
                 if anchors and (anchor[2] - anchors[-1][2] < 20000 or anchor[3] <= anchors[-1][3]):
@@ -67,7 +69,9 @@ def _consensus(points, min_regions=2):
     return best
 
 
-def rank(db: sqlite3.Connection, track: Track, stop: Event) -> tuple[Match, ...]:
+def rank(
+    db: sqlite3.Connection, track: Track, stop: Event, *, allow_fallback=True
+) -> tuple[Match, ...]:
     query = _observations(track)
     if not query:
         return ()
@@ -79,9 +83,7 @@ def rank(db: sqlite3.Connection, track: Track, stop: Event) -> tuple[Match, ...]
     n = db.execute("SELECT count(*) FROM episodes").fetchone()[0]
     variants = {}
     show_episodes = defaultdict(set)
-    for (
-        row
-    ) in db.execute("""SELECT v.id AS variant,v.language,e.id AS episode_id,s.name,s.year,e.show_id,
+    for row in db.execute("""SELECT v.id AS variant,v.language,v.origin,e.id AS episode_id,s.name,s.year,e.show_id,
                               e.season,e.episode,e.title FROM variants v
                               JOIN episodes e ON e.id=v.episode_id JOIN shows s ON s.id=e.show_id"""):
         if track.language in ("und", "generic", "auto") or row["language"] in (
@@ -130,6 +132,15 @@ def rank(db: sqlite3.Connection, track: Track, stop: Event) -> tuple[Match, ...]
             raw[v] += weight
         for v, seq, t in positions:
             points[v].append((gram, region, q, t, seq, weight))
+    best = _verify(db, track, stop, variants, points, raw, possible, min_regions, False)
+    if best or not allow_fallback:
+        return best
+    fuzzy, total = fallback(db, track, variants, show_episodes, stop)
+    counts = Counter({v: len(group) for v, group in fuzzy.items()})
+    return _verify(db, track, stop, variants, fuzzy, counts, total, min_regions, True)
+
+
+def _verify(db, track, stop, variants, points, raw, possible, min_regions, approximate):
     best = {}
     query_lines = {cue.start: cue.text for cue in track.cues}
     for v, _ in raw.most_common():
@@ -138,7 +149,7 @@ def rank(db: sqlite3.Connection, track: Track, stop: Event) -> tuple[Match, ...]
         ep = row["episode_id"]
         if len(best) >= 32 and ep not in best:
             continue
-        fit = _consensus(points[v], min_regions)
+        fit = _consensus(points[v], min_regions, 4 if approximate else 2)
         if not fit:
             continue
         support, rate, offset, anchors = fit
@@ -165,6 +176,8 @@ def rank(db: sqlite3.Connection, track: Track, stop: Event) -> tuple[Match, ...]
             v,
             row["language"],
             tuple(examples),
+            Path(row["origin"]).name,
+            approximate,
         )
     return tuple(sorted(best.values(), key=lambda c: (-c.score, -c.regions, c.episode_id))[:5])
 
@@ -176,4 +189,6 @@ def reason(candidates: tuple[Match, ...], conflict: bool) -> str:
         return "No consistent dialogue match in the selected library"
     if len(candidates) > 1 and candidates[0].score - candidates[1].score < 0.10:
         return "Close alternatives require review"
-    return "Uncalibrated evidence. Check the candidate before confirming."
+    return (
+        "Dialogue matched. Verify the proposed name before confirming. Confidence is uncalibrated."
+    )

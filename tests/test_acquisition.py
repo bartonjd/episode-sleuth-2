@@ -69,6 +69,7 @@ class Acquisition(unittest.TestCase):
             result = self.identify()
         self.assertEqual(result.status, "Review")
         self.assertIn("Conflicting", result.reason)
+        self.assertEqual(result.finding, "Conflict")
         self.assertEqual(result.candidates[0].episode, 1)
         self.assertEqual(len(result.sources), 2)
         self.assertIn("S01E02", result.sources[1])
