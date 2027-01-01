@@ -58,6 +58,7 @@ class Match:
     samples: tuple[tuple[int, int, str, str], ...]
     reference_file: str = ""
     approximate: bool = False
+    anchor_span_s: float = 0
 
     @property
     def label(self):
@@ -81,20 +82,32 @@ class Result:
     sources: tuple[str, ...] = ()
     conflict: bool = False
     duplicate: bool = False
+    reference_s: float = 0
+    start_s: float = 0
+    end_s: float = 0
+    caption_checks: int = 0
+    audio_checks: int = 0
+    relationship: str = ""
+    part: int = 0
+    parts: int = 0
+    exact_peers: tuple[str, ...] = ()
+    compared_with: str = ""
 
     @property
     def finding(self):
         """Describe the evidence separately from the approval required for file changes."""
         if self.conflict:
             return "Conflict"
+        if self.exact_peers and not self.reason.startswith("Error:"):
+            return "Exact copy"
         if not self.candidates:
             return "Error" if self.reason.startswith("Error:") else "No match"
         if self.margin is not None and self.margin < 0.10:
             return "Close call"
         if self.method.startswith("Sidecar"):
             return "Sidecar only"
-        if self.duplicate:
-            return "Duplicate"
+        if self.relationship:
+            return self.relationship
         return "Matched"
 
 
@@ -105,3 +118,4 @@ class Progress:
     path: str
     detail: str
     result: Result | None = None
+    batch: tuple[Result, ...] = ()

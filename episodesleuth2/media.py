@@ -300,7 +300,9 @@ def extract(path: Path, settings: Settings, stop: Event, *, pending=None):
     return duration, tracks, issues
 
 
-def speech(path: Path, duration: float, settings: Settings, stop: Event, *, retry=False) -> Track:
+def speech(
+    path: Path, duration: float, settings: Settings, stop: Event, *, retry=False, windows=None
+) -> Track:
     if not Path(settings.whisper_exe).is_file() or not Path(settings.whisper_model).is_file():
         raise ValueError("Choose an existing whisper.cpp executable and model for audio")
     if duration < 25:
@@ -309,7 +311,8 @@ def speech(path: Path, duration: float, settings: Settings, stop: Event, *, retr
     with tempfile.TemporaryDirectory(prefix="es2-speech-") as folder:
         root = Path(folder)
         fractions = (0.17, 0.37, 0.57, 0.77, 0.97) if retry else (0.1, 0.3, 0.5, 0.7, 0.9)
-        times = sorted({round(min(f * duration, duration - 12), 2) for f in fractions})
+        positions = windows or [f * duration for f in fractions]
+        times = sorted({round(min(t, duration - 12), 2) for t in positions})
         inputs = []
         for i, t in enumerate(times):
             clip = root / f"{i}.wav"

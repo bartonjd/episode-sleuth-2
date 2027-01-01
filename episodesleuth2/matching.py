@@ -195,6 +195,7 @@ def _verify(db, track, stop, variants, points, raw, possible, min_regions, appro
             tuple(examples),
             Path(row["origin"]).name,
             approximate,
+            (anchors[-1][2] - anchors[0][2]) / 1000,
         )
     return tuple(sorted(best.values(), key=lambda c: (-c.score, -c.regions, c.episode_id))[:5])
 

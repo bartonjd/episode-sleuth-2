@@ -5,7 +5,6 @@ import json
 import os
 import sqlite3
 import time
-from collections import Counter
 from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import asdict, replace
@@ -13,14 +12,16 @@ from pathlib import Path
 from threading import Event, Lock
 
 from . import media
+from .coverage import measure
 from .library import Library
 from .matching import rank, reason
 from .model import Match, Progress, Result, checkpoint
+from .passages import retry_times
 from .settings import Settings
 from .subtitles import TEXT_SUFFIXES, reference
 
 ERRORS = (OSError, ValueError, RuntimeError, sqlite3.Error, OverflowError)
-POLICY = "word-time-review-7"
+POLICY = "word-time-review-9"
 
 
 def needs_more(outcomes):
@@ -30,20 +31,6 @@ def needs_more(outcomes):
     return len(winners) != 1 or any(
         len(r) > 1 and r[0].score - r[1].score < 0.10 for _, r in outcomes
     )
-
-
-def annotate_duplicates(results):
-    """Keep independent rankings intact when multiple files point to one episode."""
-    counts = Counter(r.candidates[0].episode_id for r in results if r.candidates)
-    prefix = "Duplicate candidate. "
-    return [
-        replace(r, reason=prefix + r.reason, duplicate=True)
-        if r.candidates
-        and counts[r.candidates[0].episode_id] > 1
-        and not r.reason.startswith(prefix)
-        else r
-        for r in results
-    ]
 
 
 def discover(root: Path, extensions: tuple[str, ...], depth: int, stop: Event) -> list[Path]:
@@ -81,7 +68,7 @@ class Engine:
         # Failed acquisition and speech fallback are intentionally retried on the next run.
         key = None
         if len(tracks) == 1 and not warnings and not pending:
-            payload = json.dumps([asdict(t) for t in tracks], ensure_ascii=False)
+            payload = json.dumps([duration, *[asdict(t) for t in tracks]], ensure_ascii=False)
             key = hashlib.sha256(payload.encode()).hexdigest()
         with self.library.connection(snapshot=True) as db:
             revision = db.execute("SELECT revision FROM generation").fetchone()[0]
@@ -97,6 +84,7 @@ class Engine:
                 ).fetchone()
                 if cached:
                     doc = json.loads(cached[0])
+                    doc["exact_peers"] = ()
                     doc["sources"] = tuple(doc["sources"])
                     doc["candidates"] = tuple(
                         Match(**{**c, "samples": tuple(map(tuple, c["samples"]))})
@@ -129,7 +117,14 @@ class Engine:
                         ):
                             with self.speech_lock:
                                 checkpoint(stop)
-                                more = media.speech(path, duration, self.settings, stop, retry=True)
+                                more = media.speech(
+                                    path,
+                                    duration,
+                                    self.settings,
+                                    stop,
+                                    retry=True,
+                                    windows=retry_times(db, first, duration),
+                                )
                             second = rank(db, more, stop)
                             outcomes.append((more, second))
                             if not first and not second:
@@ -150,51 +145,52 @@ class Engine:
                         warnings.append(str(exc))
                 elif not any(r for _, r in outcomes):
                     warnings.append("Configure a local speech model in Settings")
-        if not outcomes:
-            return Result(
+            if not outcomes:
+                return Result(
+                    str(path),
+                    "Review",
+                    " / ".join(warnings) or "No usable dialogue",
+                    duration_s=duration,
+                    generation=revision,
+                )
+            # Standalone sidecars may have been named incorrectly. Preserve the
+            # media-derived lead when a neighboring file points elsewhere.
+            track, ranked = max(
+                outcomes,
+                key=lambda pair: (
+                    bool(pair[1]),
+                    not pair[0].method.startswith("Sidecar"),
+                    bool(pair[1]) and not pair[1][0].approximate,
+                    pair[1][0].score if pair[1] else 0,
+                ),
+            )
+            conflict = len({r[0].episode_id for _, r in outcomes if r}) > 1
+            margin = round(ranked[0].score - ranked[1].score, 6) if len(ranked) > 1 else None
+            notes = [reason(ranked, conflict), *warnings]
+            if track.method.startswith("Sidecar"):
+                notes.append("Check that the sidecar belongs to this video")
+            if ranked and ranked[0].approximate:
+                notes.append("Approximate wording aligned across multiple regions")
+            sources = tuple(
+                f"{t.method} ({t.language}, {t.backend}) - "
+                + ("Approximate wording, " if r and r[0].approximate else "")
+                + (f"{r[0].label}, {r[0].regions} regions" if r else "no timed candidate")
+                for t, r in outcomes
+            )
+            result = Result(
                 str(path),
                 "Review",
-                " / ".join(warnings) or "No usable dialogue",
-                duration_s=duration,
+                " / ".join(notes),
+                track.method,
+                duration,
+                candidates=ranked,
+                margin=margin,
+                backend=track.backend,
                 generation=revision,
+                sources=sources,
+                conflict=conflict,
+                **(measure(db, track, ranked[0], duration, stop) if ranked else {}),
             )
-        # Standalone sidecars may have been named incorrectly. Preserve the
-        # media-derived lead when a neighboring file points elsewhere.
-        track, ranked = max(
-            outcomes,
-            key=lambda pair: (
-                bool(pair[1]),
-                not pair[0].method.startswith("Sidecar"),
-                bool(pair[1]) and not pair[1][0].approximate,
-                pair[1][0].score if pair[1] else 0,
-            ),
-        )
-        conflict = len({r[0].episode_id for _, r in outcomes if r}) > 1
-        margin = round(ranked[0].score - ranked[1].score, 6) if len(ranked) > 1 else None
-        notes = [reason(ranked, conflict), *warnings]
-        if track.method.startswith("Sidecar"):
-            notes.append("Check that the sidecar belongs to this video")
-        if ranked and ranked[0].approximate:
-            notes.append("Approximate wording aligned across multiple regions")
-        sources = tuple(
-            f"{t.method} ({t.language}, {t.backend}) - "
-            + ("Approximate wording, " if r and r[0].approximate else "")
-            + (f"{r[0].label}, {r[0].regions} regions" if r else "no timed candidate")
-            for t, r in outcomes
-        )
-        result = Result(
-            str(path),
-            "Review",
-            " / ".join(notes),
-            track.method,
-            duration,
-            candidates=ranked,
-            margin=margin,
-            backend=track.backend,
-            generation=revision,
-            sources=sources,
-            conflict=conflict,
-        )
         if (
             key
             and ranked

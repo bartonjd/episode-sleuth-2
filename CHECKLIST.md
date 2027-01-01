@@ -8,7 +8,7 @@
 | M3 | Approved by owner | [Methodology and architecture](adr/0001-methodology.md). No waiver recorded. |
 | M4 | Foundation implemented and exercised | Typed commands and results, separate settings, WAL snapshots, canonical episodes and source variants, positional index, rebuild, Qt and CLI tests. |
 | M5 | Partial | SRT, WebVTT, ASS/SSA, EIA-608, language-tagged sidecars, three generated bitmap formats and five-window speech. Validate real DVD and Blu-ray streams and optional providers. |
-| M6 | Partial | Weighted lexical retrieval, density-dependent timing coverage, same-show phrase suppression, source conflicts, deferred OCR, approximate wording, adaptive speech retry and subtitle naming. Independent calibration and composite handling remain open. |
+| M6 | Partial | Weighted lexical retrieval, density-dependent timing coverage, same-show phrase suppression, source conflicts, deferred OCR, approximate wording, adaptive speech retry and subtitle naming. Single-reference parts, complete recordings and exact-copy checks added. Independent calibration and composites spanning different references remain open. |
 | M7 | Partial | Single-file preview, confirmation, copy, move, rename, collision refusal, journal, reconciliation and checked undo. Batch planning, templates and broader fault tests remain. |
 | M8 | Partial | Desktop and CLI, library management, settings, export and snapshot import. More parity and component management work remains. |
 | M9 | Partial | Local Windows, WSL, simulated DPI, generated fault cases and private development trials. Independent corpora and hardware checks remain open. |

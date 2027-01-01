@@ -36,22 +36,58 @@ from PySide6.QtWidgets import (
 )
 
 from .cli import export, write_csv
-from .engine import Engine, annotate_duplicates
+from .coverage import annotate_duplicates
+from .engine import Engine
 from .library import Library
 from .model import Cancelled, Progress
-from .organize import Journal, preview, proposed_name
+from .organize import Journal, part_title, preview, proposed_name
 from .settings import LANGUAGES, Settings, library_path, load, save, state_path
 
 FINDINGS = (
     "All",
     "Matched",
-    "Duplicate",
+    "Part",
+    "Combined",
+    "Same coverage",
+    "Exact copy",
+    "Overlap",
+    "Partial",
+    "Full length",
+    "Shared title",
     "Conflict",
     "Close call",
     "Sidecar only",
     "No match",
     "Error",
 )
+
+
+def coverage_lines(row):
+    def clock(t):
+        minutes, seconds = divmod(round(t), 60)
+        return f"{minutes}:{seconds:02d}"
+
+    lines = []
+    if row.exact_peers:
+        lines.append("Identical file bytes (SHA-256): " + " | ".join(row.exact_peers))
+    if row.end_s > row.start_s:
+        label = (
+            f"Part {row.part} of {row.parts}"
+            if row.part
+            else row.relationship or "Estimated coverage"
+        )
+        lines.append(
+            f"{label}   {clock(row.start_s)} - {clock(row.end_s)} of {clock(row.reference_s)} on the subtitle timeline"
+        )
+    if row.caption_checks:
+        lines.append(f"Caption timing agrees in {row.caption_checks} of 5 sections")
+    if row.audio_checks:
+        lines.append(
+            f"Audio aligned in {row.audio_checks} of 3 excerpts with {Path(row.compared_with).name}"
+        )
+    if row.relationship == "Same coverage":
+        lines.append("Similar span on the same subtitle. Editions and quality can differ.")
+    return lines
 
 
 def button(text, callback, primary=False):
@@ -276,7 +312,7 @@ class Window(QMainWindow):
         )
         self.split = QSplitter(Qt.Orientation.Vertical)
         self.grid = table(["Video", "Subtitle match", "Result", "Evidence"])
-        self.grid.setColumnWidth(2, 115)
+        self.grid.setColumnWidth(2, 148)
         self.grid.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.grid.setColumnWidth(3, 145)
         self.grid.selectionModel().currentChanged.connect(self.inspect)
@@ -588,11 +624,18 @@ class Window(QMainWindow):
 
         def task(stop, emit):
             count = errors = 0
+            rows = []
             for event in engine.run(
                 command, path, stop, show=show, overwrite=overwrite, progress=emit
             ):
                 count += 1
                 errors += event.detail.startswith("Error:")
+                if event.result:
+                    rows.append(event.result)
+            if rows:
+                emit(Progress(count, count, "", "Checking episode coverage and file copies"))
+                batch = annotate_duplicates(rows, stop)
+                emit(Progress(count, count, "", "Coverage checked", batch=tuple(batch)))
             return f"Processed {count}  |  Errors {errors}" if count else "No matching files"
 
         self.start(task)
@@ -628,7 +671,6 @@ class Window(QMainWindow):
             control.setEnabled(True)
         self.export_button.setEnabled(bool(self.results))
         if self.results:
-            self.results = annotate_duplicates(self.results)
             results = {r.path: r for r in self.results}
             model = self.grid.model()
             cells = [model.item(i, 0) for i in range(model.rowCount())]
@@ -636,8 +678,12 @@ class Window(QMainWindow):
                 result = results[cell.data(Qt.ItemDataRole.UserRole).path]
                 cell.setData(result, Qt.ItemDataRole.UserRole)
                 state = model.item(cell.row(), 2)
-                state.setText(result.finding)
-                state.setToolTip(result.reason)
+                state.setText(
+                    f"Part {result.part} of {result.parts}"
+                    if result.finding == "Part"
+                    else result.finding
+                )
+                state.setToolTip("\n".join([*coverage_lines(result), result.reason]))
             self.count_statuses()
             self.filter()
             self.inspect()
@@ -662,6 +708,8 @@ class Window(QMainWindow):
             f"{event.completed}/{event.total}   {elapsed:.1f}s elapsed   {eta:.0f}s remaining"
         )
         self.log.appendPlainText(f"{Path(event.path).name}   {event.detail}")
+        if event.batch:
+            self.results = list(event.batch)
         result = event.result
         if result:
             self.results.append(result)
@@ -687,7 +735,10 @@ class Window(QMainWindow):
         for i in range(model.rowCount()):
             self.grid.setRowHidden(
                 i,
-                (status != "All" and model.item(i, 2).text() != status)
+                (
+                    status != "All"
+                    and model.item(i, 0).data(Qt.ItemDataRole.UserRole).finding != status
+                )
                 or not any(needle in model.item(i, j).text().casefold() for j in (0, 1)),
             )
         if self.grid.currentIndex().isValid() and self.grid.isRowHidden(
@@ -701,7 +752,7 @@ class Window(QMainWindow):
         if not result:
             self.details.clear()
             return
-        lines = []
+        lines = coverage_lines(result)
         if result.candidates:
             lines.extend(
                 [
@@ -781,6 +832,12 @@ class Window(QMainWindow):
         if not dest:
             return
         try:
+            if (
+                result.part
+                and entry["id"] == result.candidates[0].episode_id
+                and entry["revision"] == result.generation
+            ):
+                entry = {**entry, "title": part_title(entry["title"], result.part)}
             plan = preview(Path(result.path), Path(dest), entry, mode)
         except (OSError, ValueError) as exc:
             self.message(str(exc))
