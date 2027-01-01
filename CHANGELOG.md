@@ -4,6 +4,9 @@
 
 ### Added
 
+- Read-only Season Audit with separate subtitle and video folders, recursive matching, speech rechecks, alternate subtitle numbering warnings, interactive reports and CSV export.
+- Validation now distinguishes confirmed identities from provisional filename agreement and reports missing-reference suggestions separately.
+
 - Folder comparison for complementary episode parts, combined recordings, similar coverage and SHA-256 copies. The desktop shows timeline estimates and includes part numbers in corresponding manual previews.
 - Local caption alignment, fixed audio excerpt comparisons and targeted speech retry windows for competing candidates.
 

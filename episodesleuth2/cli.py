@@ -10,6 +10,8 @@ from dataclasses import asdict
 from pathlib import Path
 from threading import Event
 
+from .audit import scan
+from .audit_report import save_report
 from .coverage import annotate_duplicates
 from .engine import Engine
 from .library import Library
@@ -27,6 +29,12 @@ def parser():
     commands = p.add_subparsers(dest="command")
     commands.add_parser("gui", help="Open the desktop application")
     commands.add_parser("list", help="List canonical library entries")
+    audit = commands.add_parser(
+        "audit", help="Compare all videos recursively with one trusted subtitle catalog"
+    )
+    audit.add_argument("videos", type=Path)
+    audit.add_argument("subtitles", type=Path)
+    audit.add_argument("report", type=Path, help="New HTML or JSON file")
     edit = commands.add_parser("edit", help="Preview changes to one library entry")
     edit.add_argument("episode_id", type=int)
     for name in ("show", "title", "year", "season", "episode", "duration-s"):
@@ -112,6 +120,22 @@ def run(args):
         from .desktop import launch
 
         return launch(root, Library(args.library) if args.library else None)
+    if args.command == "audit":
+        if args.report.exists() or args.report.suffix.lower() not in {".html", ".json"}:
+            raise ValueError("Choose a new HTML or JSON file")
+        stop = Event()
+        report = scan(args.videos, args.subtitles, settings, stop)
+        save_report(report, args.report, stop)
+        print(
+            json.dumps(
+                {
+                    "videos": len(report["files"]),
+                    "episodes": report["counts"],
+                    "names": report["names"],
+                }
+            )
+        )
+        return 0
     library = Library(args.library or library_path(root, settings))
     engine = Engine(library, settings)
     stop = Event()

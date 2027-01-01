@@ -8,8 +8,8 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Event
 
-from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtGui import QStandardItem, QStandardItemModel
+from PySide6.QtCore import Qt, QThread, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -35,6 +35,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .audit import scan
+from .audit_report import save_report
 from .cli import export, write_csv
 from .coverage import annotate_duplicates
 from .engine import Engine
@@ -376,6 +378,36 @@ class Window(QMainWindow):
         self.controls.extend(actions + switch)
         reference.addLayout(row(*actions, None, rebuild))
         reference.addLayout(row(self.location, *switch))
+        audit = self.page("Season Audit")
+        intro = QLabel(
+            "Compare all video subfolders with one series' trusted subtitle catalog. "
+            "Audio and embedded captions identify the recordings. Video filenames are checked afterwards. "
+            "The report leaves your media and library unchanged."
+        )
+        intro.setWordWrap(True)
+        audit.addWidget(intro)
+        self.audit_videos = QLineEdit()
+        self.audit_subtitles = QLineEdit()
+        for field, label in [
+            (self.audit_videos, "Video folder"),
+            (self.audit_subtitles, "Subtitle catalog"),
+        ]:
+            field.setPlaceholderText(label)
+            field.setAccessibleName(label)
+            browse = button(label + "...", lambda checked=False, f=field: self.audit_folder(f))
+            self.controls.extend([browse, field])
+            audit.addLayout(row(field, browse))
+        run_audit = button("Run Season Audit...", self.start_audit, True)
+        self.audit_open = button("Open report", self.open_audit)
+        self.audit_open.setEnabled(False)
+        self.controls.append(run_audit)
+        audit.addLayout(row(run_audit, self.audit_open, None))
+        self.audit_summary = QPlainTextEdit()
+        self.audit_summary.setReadOnly(True)
+        self.audit_summary.setPlaceholderText(
+            "Save a new interactive HTML report to review subtitles, missing candidates, exact copies and name differences."
+        )
+        audit.addWidget(self.audit_summary, 1)
         history = self.page("History")
         self.operations = table(["Destination", "Mode", "State", "Created"])
         self.operations.setColumnWidth(3, 185)
@@ -438,6 +470,65 @@ class Window(QMainWindow):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 12, 0, 6)
         return layout
+
+    def audit_folder(self, field):
+        path = QFileDialog.getExistingDirectory(self, "Choose folder", field.text())
+        if path:
+            field.setText(path)
+
+    def open_audit(self):
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.audit_path))):
+            self.message("Open the saved HTML report in your browser.")
+
+    def start_audit(self):
+        if self.worker:
+            return
+        paths = [f.text().strip() for f in (self.audit_videos, self.audit_subtitles)]
+        if not all(p and Path(p).is_dir() for p in paths):
+            self.message("Choose both video and subtitle folders first.")
+            return
+        name = QFileDialog.getSaveFileName(
+            self, "New audit report", "Season Audit.html", "HTML (*.html)"
+        )[0]
+        if not name:
+            return
+        target = Path(name)
+        if not target.suffix:
+            target = target.with_suffix(".html")
+        if target.exists() or target.suffix.lower() != ".html":
+            self.message("Choose a new HTML file. Existing reports are preserved.")
+            return
+        self.audit_open.setEnabled(False)
+        self.audit_summary.setPlainText("Scanning. See Log for individual files.")
+        settings = self.settings
+
+        def task(stop, emit):
+            report = scan(Path(paths[0]), Path(paths[1]), settings, stop, emit)
+            save_report(report, target, stop)
+            emit(
+                Progress(
+                    1,
+                    1,
+                    str(target),
+                    "Report saved",
+                    audit_summary=(
+                        f"{len(report['files'])} videos compared with {len(report['episodes'])} subtitle entries\n\n"
+                        + "Catalog coverage\n"
+                        + "\n".join(f"{k}   {v}" for k, v in report["counts"].items())
+                        + "\n\nVideo names\n"
+                        + "\n".join(f"{k}   {v}" for k, v in report["names"].items())
+                        + f"\n\n{target}"
+                    ),
+                )
+            )
+            return "Season Audit finished. Open report to inspect the results."
+
+        self.start(task)
+        self.worker.outcome.connect(self.audit_outcome)
+
+    def audit_outcome(self, message):
+        if message.startswith(("Error:", "Cancelled")):
+            self.audit_summary.setPlainText(message)
 
     def pick(self, text, build, folder):
         control = button(text, lambda: self.choose(build, folder), folder)
@@ -700,6 +791,10 @@ class Window(QMainWindow):
             event.accept()
 
     def update_job(self, event: Progress):
+        if event.audit_summary:
+            self.audit_path = Path(event.path)
+            self.audit_summary.setPlainText(event.audit_summary)
+            self.audit_open.setEnabled(True)
         self.progress.setRange(0, event.total)
         self.progress.setValue(event.completed)
         elapsed = time.monotonic() - self.started
@@ -708,6 +803,8 @@ class Window(QMainWindow):
             f"{event.completed}/{event.total}   {elapsed:.1f}s elapsed   {eta:.0f}s remaining"
         )
         self.log.appendPlainText(f"{Path(event.path).name}   {event.detail}")
+        if not event.total:
+            self.status.setText(event.detail)
         if event.batch:
             self.results = list(event.batch)
         result = event.result

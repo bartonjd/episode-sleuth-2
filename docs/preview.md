@@ -24,6 +24,16 @@ When the embedded text has no verified lead, the top two candidates are close, o
 
 Settings offers CPU or Vulkan via a local whisper.cpp executable and model. Auto tries Vulkan device 0 on a real inference and retries on CPU on a process or device verification failure. This does not select the fastest device. Bitmap OCR requires local Tesseract and appropriate language data. These are optional, separately sourced components. No runtime or subtitle downloads are performed.
 
+## Season Audit
+
+Open Season Audit. Select a video tree and a dedicated reference subtitle folder for one show. Choose Run Season Audit and save a new local HTML file. Open report displays it in your browser. The scan builds a temporary index and uses the configured video extensions at every depth, including archives. The active library and source files stay unchanged.
+
+The Videos view compares each video with a reference after matching embedded captions or speech. Speech requires the configured local provider. If results are weak, the audit can sample five additional clips. Review and unidentified rows have no proposed correction. Partial recordings and explicit catalog warnings also suppress proposals. Shared proposed names may collide. No file operations are available in this report.
+
+The Catalog view lists coverage for each subtitle entry. Missing candidate means no usable match in the scanned tree. It cannot establish absence when there are unidentified videos or gaps in the catalog. Full refers to estimated time coverage. Parts complete means separate intervals collectively cover the reference. Select a video count to see the recordings. Use the folder filter to separate archives, and the season filter to follow the catalog numbering. Export filtered CSV saves the visible rows.
+
+After matching, other local SRT files can provide alternate numbering warnings. They cannot assign an episode. The audit recognizes plain-text catalog notes beginning with `[UNCERTAIN]` followed by the exact subtitle filename. Inspect discrepancies before organizing anything. Reports contain private file paths. Keep them local.
+
 ## CLI
 
 Use `episodesleuth2-cli.exe` in the Windows preview, `episodesleuth2` from an installed package, or the following from the source root. Replace example paths and IDs with your own. A dedicated config directory isolates experiments. Keep it out of version control.
@@ -31,6 +41,7 @@ Use `episodesleuth2-cli.exe` in the Windows preview, `episodesleuth2` from an in
 ```text
 python -m episodesleuth2 --config-dir .private/demo build REFERENCES
 python -m episodesleuth2 --config-dir .private/demo list
+python -m episodesleuth2 --config-dir .private/demo audit VIDEOS REFERENCE_FOLDER .private/audit.html
 python -m episodesleuth2 --config-dir .private/demo identify QUERIES --depth -1 --format json
 python -m episodesleuth2 --config-dir .private/demo identify VIDEO --format csv
 python -m episodesleuth2 --config-dir .private/demo edit 1 --duration-s 1320

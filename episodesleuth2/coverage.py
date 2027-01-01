@@ -157,6 +157,7 @@ def annotate_duplicates(results, stop):
             lead = row.candidates[0]
             if (
                 not checks
+                and not row.rechecked
                 and (
                     lead.approximate
                     or lead.regions < 3

@@ -38,10 +38,10 @@ Normative source: owner-provided PRD v2.0 (27 Dec 2026), 160 stable IDs. Page nu
 | FR-15 | SHOULD, p7 | Soft show hint | Not implemented | M5-M8 functional and CLI/GUI integration |
 | FR-16 | MUST, p7 | Parallel streaming and cancel | Partial | engine.py and matching.py, development ablation, single-track verdict cache and Review-only decisions |
 | FR-17 | MUST, p7 | Duplicate assignments | Partial | coverage.py and alignment.py, test_coverage.py, desktop part filter and private copy/coverage trials. Cross-reference composites remain open. |
-| FR-18 | MUST, p7 | Composite and extra detection | Not implemented | M5-M8 functional and CLI/GUI integration |
+| FR-18 | MUST, p7 | Composite and extra detection | Partial | audit.py flags possible extra content from span mismatch. Separate-reference composite identification is pending. |
 | FR-19 | MUST, p7 | Equivalent part titles | Not implemented | M5-M8 functional and CLI/GUI integration |
 | FR-20 | SHOULD, p8 | Evidence cache and resume | Partial | engine.py and matching.py, development ablation, single-track verdict cache and Review-only decisions |
-| FR-21 | MUST, p8 | Results filtering and counts | Partial | desktop.py and cli.py, status counts, evidence, manual choice, JSON and CSV. Audit and multi-select pending. |
+| FR-21 | MUST, p8 | Results filtering and counts | Partial | audit.py, audit_report.py and test_audit.py. Season Audit covers folders, catalog counts, name comparisons and filtered CSV. Multi-select pending. |
 | FR-22 | MUST, p8 | Selection and override | Partial | desktop.py and cli.py, status counts, evidence, manual choice, JSON and CSV. Audit and multi-select pending. |
 | FR-23 | MUST, p8 | Safe naming templates | Partial | organize.py, test_safe_copy_move_undo, changed target, race and reconciliation tests. Single operations only. |
 | FR-24 | MUST, p8 | Preview and confirm | Partial | organize.py, test_safe_copy_move_undo, changed target, race and reconciliation tests. Single operations only. |

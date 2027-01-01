@@ -112,7 +112,7 @@ def run(args):
                 total += acq + latency
                 counts["retrieval_top1"] += short[:1] == [truth]
                 counts["recall32"] += truth in short
-                counts["verified_top1"] += ranked[:1] == [truth]
+                counts["provisional_label_agreement"] += ranked[:1] == [truth]
                 observations.append(
                     dict(
                         file=file_id,
@@ -128,6 +128,7 @@ def run(args):
                 dict(
                     channel=channel,
                     source=source,
+                    label_scope="same-reference control" if not artifact else "provisional only",
                     files=len(queries),
                     episodes=len(texts),
                     variants=len(variants),

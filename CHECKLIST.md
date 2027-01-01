@@ -10,7 +10,7 @@
 | M5 | Partial | SRT, WebVTT, ASS/SSA, EIA-608, language-tagged sidecars, three generated bitmap formats and five-window speech. Validate real DVD and Blu-ray streams and optional providers. |
 | M6 | Partial | Weighted lexical retrieval, density-dependent timing coverage, same-show phrase suppression, source conflicts, deferred OCR, approximate wording, adaptive speech retry and subtitle naming. Single-reference parts, complete recordings and exact-copy checks added. Independent calibration and composites spanning different references remain open. |
 | M7 | Partial | Single-file preview, confirmation, copy, move, rename, collision refusal, journal, reconciliation and checked undo. Batch planning, templates and broader fault tests remain. |
-| M8 | Partial | Desktop and CLI, library management, settings, export and snapshot import. More parity and component management work remains. |
+| M8 | Partial | Read-only Season Audit, catalog and video views, filtered exports, desktop and CLI, library management, settings, export and snapshot import. More parity and component management work remains. |
 | M9 | Partial | Local Windows, WSL, simulated DPI, generated fault cases and private development trials. Independent corpora and hardware checks remain open. |
 | M10 | Local preview only | Private packaging tools for Windows and Ubuntu. Installation, upgrades, signing, licensing, acceptance and owner release approval remain open. |
 

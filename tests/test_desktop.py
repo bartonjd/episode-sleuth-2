@@ -112,6 +112,28 @@ class DesktopTests(unittest.TestCase):
             )
             window.grid.selectRow(0)
             self.assertIn("subtitle timeline", window.details.toPlainText())
+            audit_file = root / "new.html"
+            window.tabs.setCurrentIndex(2)
+            window.audit_videos.setText(str(root))
+            window.audit_subtitles.setText(str(root))
+            sample = dict(files=[{}], episodes=[{}], counts={"Full": 1}, names={"Title": 1})
+            with (
+                patch(
+                    "episodesleuth2.desktop.QFileDialog.getSaveFileName",
+                    return_value=(str(audit_file), ""),
+                ),
+                patch("episodesleuth2.desktop.scan", return_value=sample),
+            ):
+                window.start_audit()
+                deadline = time.monotonic() + 10
+                while window.worker and time.monotonic() < deadline:
+                    app.processEvents()
+                    time.sleep(0.01)
+                self.assertTrue(window.audit_open.isEnabled())
+                self.assertIn("Catalog coverage", window.audit_summary.toPlainText())
+                self.assertTrue(audit_file.exists())
+                self.assertEqual(len(window.results), 2)
+            window.tabs.setCurrentIndex(0)
             editor = Preferences(root, window.settings, window)
             editor.show()
             app.processEvents()

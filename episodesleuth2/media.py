@@ -205,7 +205,7 @@ def recognize(jobs, settings, stop, issues, *, query=None):
             issues.append(str(exc))
 
 
-def extract(path: Path, settings: Settings, stop: Event, *, pending=None):
+def extract(path: Path, settings: Settings, stop: Event, *, pending=None, neighbors=True):
     """Collect text first. The engine can defer OCR until after text verification."""
     checkpoint(stop)
     path = _paired(path.resolve(strict=True))
@@ -262,7 +262,7 @@ def extract(path: Path, settings: Settings, stop: Event, *, pending=None):
                 jobs.append((path, index, lang))
         except (ValueError, OSError, RuntimeError) as exc:
             issues.append(str(exc))
-    if path.suffix.lower() not in BITMAP_FILES:
+    if neighbors and path.suffix.lower() not in BITMAP_FILES:
         try:
             for sidecar, lang in _neighbors(path):
                 checkpoint(stop)
