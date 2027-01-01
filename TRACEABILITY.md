@@ -37,7 +37,7 @@ Normative source: owner-provided PRD v2.0 (27 Dec 2026), 160 stable IDs. Page nu
 | FR-14 | MUST, p7 | Ambiguity and Review | Partial | engine.py and matching.py, development ablation, single-track verdict cache and Review-only decisions |
 | FR-15 | SHOULD, p7 | Soft show hint | Not implemented | M5-M8 functional and CLI/GUI integration |
 | FR-16 | MUST, p7 | Parallel streaming and cancel | Partial | engine.py and matching.py, development ablation, single-track verdict cache and Review-only decisions |
-| FR-17 | MUST, p7 | Duplicate assignments | Partial | engine.py and matching.py, development ablation, single-track verdict cache and Review-only decisions |
+| FR-17 | MUST, p7 | Duplicate assignments | Partial | coverage.py and alignment.py, test_coverage.py, desktop part filter and private copy/coverage trials. Cross-reference composites remain open. |
 | FR-18 | MUST, p7 | Composite and extra detection | Not implemented | M5-M8 functional and CLI/GUI integration |
 | FR-19 | MUST, p7 | Equivalent part titles | Not implemented | M5-M8 functional and CLI/GUI integration |
 | FR-20 | SHOULD, p8 | Evidence cache and resume | Partial | engine.py and matching.py, development ablation, single-track verdict cache and Review-only decisions |

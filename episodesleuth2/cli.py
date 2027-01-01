@@ -10,7 +10,8 @@ from dataclasses import asdict
 from pathlib import Path
 from threading import Event
 
-from .engine import Engine, annotate_duplicates
+from .coverage import annotate_duplicates
+from .engine import Engine
 from .library import Library
 from .model import Cancelled
 from .organize import Journal, preview, proposed_name
@@ -186,7 +187,7 @@ def run(args):
         stop.set()
         raise
     if args.command == "identify":
-        rows = [export(r, args.evidence) for r in annotate_duplicates(rows)]
+        rows = [export(r, args.evidence) for r in annotate_duplicates(rows, stop)]
     if getattr(args, "format", None) == "csv" and rows:
         write_csv(sys.stdout, rows)
     else:
@@ -209,6 +210,7 @@ def write_csv(stream, rows):
                 **row,
                 "candidates": json.dumps(row["candidates"]),
                 "sources": json.dumps(row["sources"]),
+                "exact_peers": json.dumps(row["exact_peers"]),
             }
         )
 

@@ -2,6 +2,22 @@
 
 These trials use the production code in episodesleuth2, separate from the [M2 prototypes](RESULTS.md). The primary host ran Windows 11 with local media and an RTX 5080 Laptop GPU. The same 13 owner-verified files from one season served as development queries. Only the private scoring step could access the expected labels. Media copies used neutral names with no adjacent subtitle files. References included 13 same-show and 177 other-show subtitles. Embedded text may share an upstream source with the references.
 
+## Coverage experiments
+
+Independent development trials preceded the batch comparison.
+
+| Method | Observation |
+| --- | --- |
+| Quarter-second caption activity | In 12 additional embedded tracks, at least three of five independent windows agreed within 35 seconds of the dialogue offset. None of 12 deliberately different references produced three offsets near the predicted position. |
+| Fixed audio excerpts | Two or three of three 18-second samples aligned in each of four suspected overlapping pairs. Neither of two negative pairs aligned. |
+| Audio energy against caption activity | The prior speech candidate won only 13 of 30 windows among five choices. Excluded from ranking. |
+| Consonant classes between exact neighbors | On saved speech samples, unchanged at 13/13 and 12/13 with two recognizers. Removing the correct reference still yielded one and zero suggestions respectively. Kept in benchmarks only. |
+| Targeted retry | Tested candidate-specific window selection separately with generated captions and six speech cases with an injected competitor. Three controls remain fixed. Accuracy on real near ties is unknown. |
+| Local synthesized speech with cepstral features and subsequence dynamic time warping | The expected passage won 8 of 13 trials against two controls per excerpt. The local prototype used an installed voice and no external alignment package. Excluded from the app. |
+| File identity | Equal sizes triggered whole-file SHA-256 comparison. Two pairs in a separate DVD collection matched. |
+
+The combined development run on 18 recordings returned 11 ordinary matches, two same-coverage pairs and one group containing two parts plus a combined recording. The separate 25-file trial produced four exact-copy rows and a short partial recording. These are observations from development folders. They cannot establish a general error rate. All results still require review.
+
 ## Local measurements
 
 | Exercise | Result | Wall time |

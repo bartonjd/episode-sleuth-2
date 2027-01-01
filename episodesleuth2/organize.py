@@ -56,12 +56,22 @@ def episode_filename(show, season, episode, title, suffix):
     return prefix + (f" - {component(title)}" if title else "") + suffix
 
 
+def part_title(title, part):
+    if not part:
+        return title
+    return (title[:100] + " - " if title else "") + f"Part {part}"
+
+
 def proposed_name(result: Result) -> str:
     if not result.candidates:
         return ""
     lead = result.candidates[0]
     return episode_filename(
-        lead.show, lead.season, lead.episode, lead.title, Path(result.path).suffix
+        lead.show,
+        lead.season,
+        lead.episode,
+        part_title(lead.title, result.part),
+        Path(result.path).suffix,
     )
 
 

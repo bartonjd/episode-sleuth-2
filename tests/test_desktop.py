@@ -5,6 +5,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from episodesleuth2.library import Library
 
@@ -67,6 +68,50 @@ class DesktopTests(unittest.TestCase):
             self.assertTrue(window.organize.isVisible())
             if folder := os.environ.get("ES2_TEST_SCREENSHOTS"):
                 window.grab().save(str(Path(folder) / "review.png"))
+            from episodesleuth2.model import Match, Progress, Result
+
+            def simulated(command, path, stop, progress, **kwargs):
+                for i in range(2):
+                    lead = Match(
+                        1,
+                        "Grove",
+                        1,
+                        1,
+                        "Observatory",
+                        0.8,
+                        4,
+                        i * 1500,
+                        1,
+                        1,
+                        "en",
+                        (),
+                        anchor_span_s=900,
+                    )
+                    result = Result(
+                        str(root / f"{i}.mp4"),
+                        "Review",
+                        "test",
+                        "Speech",
+                        1500,
+                        candidates=(lead,),
+                        reference_s=3000,
+                        start_s=i * 1500,
+                        end_s=(i + 1) * 1500,
+                    )
+                    event = Progress(i + 1, 2, result.path, result.reason, result)
+                    progress(event)
+                    yield event
+
+            with patch("episodesleuth2.desktop.Engine.run", side_effect=simulated):
+                run("identify", root)
+            window.status_filter.setCurrentIndex(2)
+            self.assertFalse(window.grid.isRowHidden(0))
+            self.assertEqual(
+                {window.grid.model().item(i, 2).text() for i in range(2)},
+                {"Part 1 of 2", "Part 2 of 2"},
+            )
+            window.grid.selectRow(0)
+            self.assertIn("subtitle timeline", window.details.toPlainText())
             editor = Preferences(root, window.settings, window)
             editor.show()
             app.processEvents()

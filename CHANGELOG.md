@@ -4,6 +4,9 @@
 
 ### Added
 
+- Folder comparison for complementary episode parts, combined recordings, similar coverage and SHA-256 copies. The desktop shows timeline estimates and includes part numbers in corresponding manual previews.
+- Local caption alignment, fixed audio excerpt comparisons and targeted speech retry windows for competing candidates.
+
 - Local research harness, native Windows UI prototypes, isolated v1 control, and accepted M3 architecture.
 - Approximate dialogue alignment, adaptive audio retries, source subtitle names, proposed filenames and an explicit Use subtitle action for matched rows.
 - Adaptive minimum region coverage, suppression of repeated series phrases and an in-memory episode holdout benchmark.
